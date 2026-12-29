@@ -71,7 +71,7 @@ if [ "$what" = film ]; then
     node film/record.mjs "$frames" --part 3/3
     wait $a
     wait $b
-    .tools/encode "$frames" film/music.wav film/blood-city.mp4 1920 20
+    .tools/encode "$frames" film/music.wav film/gothic-world.mp4 1920 20
     rm -r "$frames"
 fi
 

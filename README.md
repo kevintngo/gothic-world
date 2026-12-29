@@ -2,7 +2,7 @@
 
 Nine rooms of a gothic city in ink and watercolor, full of people. Every line, wash, and person is drawn by code written in the [Blood](https://github.com/anomalyco/blood) language, and the film's music is written and played by it too. No picture, photo, or image generator was used.
 
-![The rooms of Blood City](page/share.jpg)
+![The rooms of Gothic World](page/share.jpg)
 
 **To look at it:** open [kevintngo.github.io/gothic-world](https://kevintngo.github.io/gothic-world/), or double-click `index.html`. Drag to move around, scroll or pinch to zoom, or use the arrow keys with `+` and `-`.
 

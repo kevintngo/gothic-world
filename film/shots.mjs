@@ -13,7 +13,9 @@ const lines = (k, n) => 0.10 + 0.34 * Math.min(1, Math.max(0, (k + 1 - 3 * STEPS
 const colors = (k, n) => 0.45 + 0.55 * (k + 4 - 5 * STEPS[n]) / 16
 
 export const shots = [
-  { name: 'garden draws itself', bars: 2, x: -2481, y: 1160, zoom: 0.95, from: 0, grow: k => 0.26 + 0.74 * k / 34 },
+  // The first frame is what X and others show as the cover, so the film opens on finished rooms for one beat of the music.
+  { name: 'cover', bars: 1 / 3, x: 0, y: 1650, zoom: 0.48, from: 66 },
+  { name: 'garden draws itself', bars: 5 / 3, x: -2481, y: 1160, zoom: 0.95, from: 0, grow: k => 0.26 + 0.74 * k / 34 },
   { name: 'boat', bars: 1, x: -2680, y: 1470, zoom: 1.75, from: 160 },
   { name: 'ship', bars: 1, x: -5080, y: 2470, zoom: 1.36, from: 175 },
   { name: 'dolphins', bars: 1, x: -5060, y: 3130, zoom: 1.9, from: 5 },
