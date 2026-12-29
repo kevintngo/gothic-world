@@ -1,0 +1,75 @@
+/// The court of the guardian: painters, a harpist, pilgrims, a flower seller, and everybody who comes to look.
+namespace city
+
+fn court_folk() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(400)
+    let gent = s.dress(hatted(gentleman(4, COBALT, MUSTARD, CREAM), .Tricorn, NAVY, 0))
+    let red = s.dress(lady(8, CRIMSON, BLUSH))
+    // Once round the statue, with a stop to talk to the lady in red.
+    s.tour(gent, 0.0, holding(.Stroll, .Cane, RUST), [go_to(6.8, -1.6), go_to(4.6, -5.3), go_to(-1.2, -6.9), go_to(-5.6, -4.2), go_to(-6.9, 1.2), go_to(-4.2, 5.6), go_to(1.2, 6.9), stop_for(5.3, 5.7, 0.95, holding(.Chat, .Cane, RUST), 12, 2, 3)])
+    s.busy(red, v3(7.0, 0.0, 6.9), facing(7.0, 6.9, 5.3, 5.7), [(doing(.Chat), 12, 2, 2), (doing(.Fan), 12, 2, 2)])
+
+    // Two at their easels, one with a friend looking on.
+    let one = s.dress(hatted(gentleman(9, UMBER, CORAL, GRAPHITE), .Beret, CRIMSON, 0))
+    s.stay(one, v3(-2.50, 0.0, 9.50), 0.25 + PI, Doing { act: .Paint, dye: COBALT }, 16, 2)
+    let two = s.dress(maid(6, TEAL, MUSTARD, CREAM))
+    s.stay(two, v3(0.70, 0.0, 10.25), 0.5 + PI, Doing { act: .Paint, dye: CORAL, side: -1.0 }, 16, 2)
+    let friend = s.dress(gentleman(12, DEEP_GREEN, OCHRE, UMBER))
+    s.stay(friend, v3(-1.15, 0.0, 10.15), facing(-1.15, 10.15, -2.4, 8.7), doing(.Listen), 12, 3)
+
+    // The harpist and those who stop to hear her.
+    let harp = s.dress(lady(14, WHITE, LAPIS))
+    s.stay(harp, v3(9.366, 0.0, -0.146), 2.2208, Doing { act: .Harp, high: 0.56 }, 16, 2)
+    let old = s.dress(hatted(lady(5, LILAC, PLUM), .Wide, PLUM, PLUM))
+    s.stay(old, v3(7.75, 0.0, -1.55), facing(7.75, -1.55, 9.5, -0.5), doing(.Folded), 12, 3)
+    let lad = s.dress(boy(7, YELLOW, NAVY))
+    s.stay(lad, v3(8.15, 0.0, 0.75), facing(8.15, 0.75, 9.6, -0.4), Doing { act: .Sit, high: 0.06 }, 12, 3)
+
+    // At the feet of the guardian.
+    let pilgrim = s.dress(cloaked(lady(10, LAPIS, CREAM), COBALT))
+    s.stay(pilgrim, v3(4.18, 0.48, 1.90), facing(4.18, 1.90, 0.0, 0.0), doing(.Kneel), 12, 3)
+    let giver = s.dress(gentleman(6, WINE, SAND, UMBER))
+    s.stay(giver, v3(1.72, 0.48, 4.30), facing(1.72, 4.30, 0.3, 0.3), holding(.Stand, .Bouquet, YELLOW), 12, 3)
+
+    // Flowers for sale.
+    let seller = s.dress(hatted(maid(3, OLIVE, CORAL, WHITE), .Straw, SAND, CORAL))
+    s.busy(seller, v3(8.90, 0.0, -2.75), 1.10, [(holding(.Sell, .Bloom, CORAL), 12, 2, 2), (doing(.Chat), 12, 2, 1)])
+    let buyer = s.dress(lady(2, EMERALD, WHITE))
+    s.stay(buyer, v3(10.45, 0.0, -2.75), facing(10.45, -2.75, 9.2, -3.2), doing(.Folded), 12, 3)
+
+    // On the benches.
+    let reader = s.dress(scholar(3, NAVY, SAND))
+    s.stay(reader, v3(-5.55, 0.0, 8.16), 0.10, Doing { act: .Read, dye: CRIMSON, high: 0.50 }, 16, 3)
+    // Two on the steps, with their backs to the flowers.
+    let she = s.dress(lady(20, CORAL, CREAM))
+    let he = s.dress(gentleman(15, DUSK, WHITE, CREAM))
+    s.stay(she, v3(4.82, 0.32, -1.05), 1.75 - 0.35, Doing { act: .Talk, high: 0.17, side: 1.0 }, 12, 2)
+    s.stay(he, v3(4.62, 0.32, -1.80), 1.75 + 0.20, Doing { act: .Talk, high: 0.17, side: -1.0 }, 12, 3)
+    let luter = s.dress(hatted(gentleman(10, RUST, YELLOW, DEEP_GREEN), .Cap, RUST, YELLOW))
+    s.stay(luter, v3(3.95, 0.15, -9.75), 0.45, doing(.Lute), 12, 2)
+    let dog = Doing { act: .Dog, dye: OCHRE, gait: 0.0, side: -1.0 }
+    s.rest(dog, v3(-4.55, 0.0, 8.95), 0.70, 12, 2)
+
+    // Children chase each other round the front of the court.
+    let kid = s.dress(girl(8, LEMON, CRIMSON))
+    s.tour(kid, 0.0, holding(.Dash, .Pinwheel, CRIMSON), [go_to(11.0, 7.4), go_to(10.9, 10.9), go_to(7.2, 11.0), go_to(7.3, 7.6)])
+    let lap = s.actors[s.actors.len() - 1].track.len()
+    for i in 1..4 {
+        let who = if i % 2 == 0 { s.dress(girl(8 + i.to_u32() * 3, CORAL, WHITE)) } else { s.dress(boy(4 + i.to_u32(), if i == 1 { TEAL } else { MUSTARD }, NAVY)) }
+        s.chase(who, lap * i / 4, doing(.Dash))
+    }
+    let broom = s.dress(workman(5, OCHRE, UMBER, UMBER))
+    s.stay(broom, v3(-7.6, 0.0, 2.2), 1.0, doing(.Sweep), 12, 2)
+
+    // Doves on the stones and in the air.
+    s.rest(Doing { act: .Doves, far: 0.95, high: 8.0, dye: 11 }, v3(9.1, 0.0, 9.2), 0.0, 24, 2)
+    let crumbs = s.dress(hatted(maid(12, PLUM, OCHRE, 0), .Bonnet, CREAM, PLUM))
+    s.stay(crumbs, v3(10.7, 0.0, 9.6), facing(10.7, 9.6, 9.0, 9.0), Doing { act: .Feed }, 16, 2)
+    // A flock wheels round the guardian, in front of her wings and behind them.
+    s.flock([v3(7.5, 11.5, 2.0), v3(2.5, 13.0, 7.5), v3(-6.0, 14.5, 6.0), v3(-9.0, 15.0, -3.0), v3(-3.0, 13.5, -9.0), v3(6.0, 12.0, -6.5)], 9, 120, 15)
+    let o = EYE.mul(-9.0)
+    s.glide(Doing { act: .Dove }, [o.go(RIGHT, 3.0).go(UP, 15.2), o.go(RIGHT, 7.8).go(UP, 13.4), o.go(RIGHT, 8.6).go(UP, 9.8).go(EYE, 5.0), o.go(RIGHT, 4.6).go(UP, 11.4)], 72, 9, 8)
+    s.glide(Doing { act: .Dove }, [o.go(RIGHT, -3.6).go(UP, 10.6), o.go(RIGHT, -8.4).go(UP, 11.8), o.go(RIGHT, -7.0).go(UP, 15.0).go(EYE, 4.0), o.go(RIGHT, -4.2).go(UP, 13.8)], 80, 10, 8)
+    s.glide(Doing { act: .Dove }, [o.go(RIGHT, 5.4).go(UP, 16.2), o.go(RIGHT, 1.0).go(UP, 17.4), o.go(RIGHT, 3.4).go(UP, 13.2).go(EYE, -4.0), o.go(RIGHT, 7.2).go(UP, 11.6)], 88, 11, 8)
+    s
+}

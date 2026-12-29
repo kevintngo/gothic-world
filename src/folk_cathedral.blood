@@ -1,0 +1,101 @@
+/// The cathedral square: a wedding on the stairs, music, and a quiet morning in the rose garden.
+namespace city
+
+/// A place on the stairs, on step `i` from the top.
+fn on_stair(x: f32, i: u64) -> V3 { v3(x, BASE - 0.15 * f(i), 2.86 + 0.38 * f(i)) }
+
+fn cathedral_folk() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(100)
+    // The couple, just out of the doors.
+    let bride = s.who(Body { woman: true, tall: 1.69 }, Wear { main: WHITE, band: BLUSH, train: 0.35, skin: PEACH, hair: CHESTNUT, style: .Long, hat: .Wreath, hat_dye: ROSE, arms: 3, gilt: true })
+    s.busy(bride, on_stair(-4.72, 0), 0.62, [(holding(.Stand, .Bouquet, ROSE), 12, 3, 2), (Doing { act: .Chat, hold: .Bouquet, dye: ROSE, side: -1.0 }, 12, 2, 2)])
+    let groom = s.who(Body { tall: 1.83 }, Wear { garb: .Coat, main: NAVY, vest: CREAM, under: WHITE, legs: CREAM, hose: WHITE, long: 2.8, band: 0, gilt: true, skin: HONEY, hair: RAVEN, style: .Tail, collar: 1 })
+    s.busy(groom, on_stair(-5.42, 0), 0.52, [(doing(.Wave), 12, 2, 3), (doing(.Listen), 12, 3, 1)])
+    let priest = s.dress(scholar(2, WHITE, CRIMSON))
+    s.stay(priest, v3(-3.72, BASE, 2.62), facing(-3.72, 2.62, -5.05, 3.2) + 0.5, holding(.Stand, .Books, CRIMSON), 12, 4)
+
+    // Guests down both sides of the stairs.
+    let to = v3(-5.05, 0.0, 2.9)
+    let left = [
+        (s.dress(lady(6, EMERALD, CREAM)), -6.75f32, 1u64, Act.Clap),
+        (s.dress(hatted(gentleman(5, WINE, MUSTARD, SAND), .Top, GRAPHITE, CRIMSON)), -7.60, 2, Act.Clap),
+        (s.dress(hatted(lady(9, LILAC, PLUM), .Wide, PLUM, LILAC)), -6.85, 4, Act.Wave),
+        (s.dress(gentleman(14, TEAL, CREAM, UMBER)), -7.95, 5, Act.Clap),
+    ]
+    for i in 0..left.len() {
+        let g = left[i]
+        let p = on_stair(g.1, g.2)
+        // Half toward the couple, half toward whoever looks at the picture.
+        s.stay(g.0, p, facing(p.x, p.z, to.x, to.z) - 0.55, Doing { act: g.3, side: if i % 2 == 0 { 1.0 } else { -1.0 } }, 12, 2)
+    }
+    let right = [
+        (s.dress(lady(16, YELLOW, WHITE)), -2.95f32, 2u64, Act.Clap),
+        (s.dress(gentleman(9, DEEP_GREEN, CORAL, CREAM)), -2.10, 3, Act.Clap),
+        (s.dress(lady(11, CORAL, CREAM)), -3.75, 6, Act.Clap),
+    ]
+    for i in 0..right.len() {
+        let g = right[i]
+        let p = on_stair(g.1, g.2)
+        s.stay(g.0, p, facing(p.x, p.z, to.x, to.z) + 0.75, Doing { act: g.3, side: if i % 2 == 0 { -1.0 } else { 1.0 } }, 12, 2)
+    }
+    // Two children with baskets of petals.
+    let one = s.dress(hatted(girl(4, BLUSH, ROSE), .Wreath, WHITE, ROSE))
+    s.stay(one, on_stair(-5.75, 5), 0.85, Doing { act: .Feed, hold: .Bloom, dye: ROSE }, 16, 2)
+    let two = s.dress(hatted(girl(9, WHITE, CRIMSON), .Wreath, CRIMSON, CRIMSON))
+    s.stay(two, on_stair(-4.45, 6), 0.35, Doing { act: .Feed, hold: .Bloom, dye: CRIMSON }, 16, 2)
+
+    // Music.
+    let violin = s.dress(gentleman(10, CRIMSON, CREAM, NAVY))
+    s.stay(violin, v3(-8.85, 0.0, 7.55), 1.15, doing(.Violin), 16, 2)
+    let cello = s.dress(gentleman(12, PLUM, SAND, UMBER))
+    s.stay(cello, v3(-7.85, 0.0, 8.35), 1.00, doing(.Cello), 16, 2)
+    let flute = s.dress(lady(13, TEAL, MUSTARD))
+    s.stay(flute, v3(-8.75, 0.0, 9.35), 1.25, doing(.Flute), 12, 2)
+
+    // Round the fountain, arm in arm nearly, with a word where the view is best.
+    let he = s.dress(hatted(gentleman(3, UMBER, TEAL, CREAM), .Top, UMBER, TEAL))
+    s.tour(he, 0.0, holding(.Stroll, .Cane, GRAPHITE), [go_to(9.65, 4.6), go_to(8.4, 3.35), go_to(6.5, 3.4), go_to(5.2, 4.7), go_to(5.2, 6.6), go_to(6.6, 7.9), stop_for(8.5, 7.75, 0.55, holding(.Chat, .Cane, GRAPHITE), 12, 2, 3)])
+    let she = s.dress(lady(17, ROSE, WHITE))
+    s.beside(she, 0.62, holding(.Stroll, .Parasol, ROSE), holding(.Listen, .Parasol, ROSE))
+    // A gentleman and his dog along the edge of the square.
+    let walker = s.dress(hatted(gentleman(8, OLIVE, RUST, UMBER), .Tricorn, UMBER, 0))
+    s.tour(walker, 0.0, doing(.Stroll), [go_to(2.5, 7.0), go_to(2.3, 10.9), go_to(-1.6, 11.3), stop_for(-2.3, 8.0, 0.9, doing(.Folded), 12, 3, 2), go_to(0.6, 6.7)])
+    s.beside(0, -0.62, Doing { act: .Dog, dye: OCHRE, side: -1.0 }, Doing { act: .Dog, dye: OCHRE, side: -1.0, gait: 0.0 })
+    // Children run rings round the star.
+    let kid = s.dress(boy(5, SKYBLUE, RUST))
+    s.tour(kid, 0.0, holding(.Dash, .Pinwheel, YELLOW), [go_to(-2.9, 8.9), go_to(-4.4, 11.2), go_to(-6.4, 10.6), go_to(-6.7, 8.3), go_to(-4.8, 7.0)])
+    let friend = s.dress(girl(6, YELLOW, TEAL))
+    s.chase(friend, 15, doing(.Dash))
+
+    // In the garden: a book on the bench, a can for the roses, a picnic under the blossom.
+    let reader = s.dress(hatted(lady(15, LAVENDER, WHITE), .Straw, SAND, LILAC))
+    s.stay(reader, v3(6.5, 0.04, 8.86), 0.10, Doing { act: .Read, dye: TEAL, high: 0.46 }, 16, 3)
+    let gardener = s.dress(hatted(workman(8, OLIVE, UMBER, SAND), .Straw, SAND, OLIVE))
+    s.stay(gardener, v3(9.35, 0.0, 8.75), 0.55, Doing { act: .Water, dye: VERDIGRIS }, 12, 2)
+    let luter = s.dress(gentleman(18, MUSTARD, WINE, DEEP_GREEN))
+    s.stay(luter, v3(9.2, 0.03, -1.15), 0.35, Doing { act: .Lute, high: 0.21, far: 1.0 }, 12, 2)
+    let muse = s.dress(lady(19, SKYBLUE, WHITE))
+    s.stay(muse, v3(7.80, 0.05, -1.75), 0.75, Doing { act: .Sit, high: 0.08 }, 12, 3)
+    let old = s.dress(hatted(gentleman(4, DUSK, CREAM, GRAPHITE), .Top, GRAPHITE, 0))
+    s.stay(old, v3(10.60, 0.04, 5.25), 1.10, Doing { act: .Talk, high: 0.46 }, 12, 3)
+    s.rest(Doing { act: .Cat, dye: OCHRE, gait: 0.0 }, v3(11.10, 0.0, 6.35), 2.6, 16, 3)
+    // A late guest at the foot of the stairs.
+    let late = s.dress(hatted(gentleman(7, COBALT, SAND, GRAPHITE), .Tricorn, NAVY, 0))
+    s.stay(late, v3(-3.05, 0.0, 6.50), facing(-3.05, 6.50, -5.05, 2.9) + 0.6, doing(.Wave), 12, 2)
+    // Somebody on the path under the roses.
+    let pilgrim = s.dress(hatted(maid(7, CRIMSON, CREAM, WHITE), .Straw, SAND, CRIMSON))
+    s.tour(pilgrim, 0.0, holding(.Stroll, .Flowers, WHITE), [go_to(6.9, -10.4), stop_for(6.9, 1.6, 0.6, holding(.Stand, .Flowers, WHITE), 12, 3, 2)])
+
+    // Doves: on the stones, and round the spires.
+    s.rest(Doing { act: .Doves, far: 0.85, high: 7.0, dye: 5 }, v3(0.55, 0.0, 9.35), 0.0, 24, 2)
+    let crumbs = s.dress(boy(8, CREAM, COBALT))
+    s.stay(crumbs, v3(1.35, 0.0, 8.35), facing(1.35, 8.35, 0.5, 9.4) + 0.4, Doing { act: .Feed }, 16, 2)
+    let o = EYE.mul(-12.0)
+    s.glide(Doing { act: .Dove }, [o.go(RIGHT, -8.0).go(UP, 17.0), o.go(RIGHT, -1.5).go(UP, 18.6), o.go(RIGHT, 5.0).go(UP, 17.0), o.go(RIGHT, 0.0).go(UP, 15.0)], 96, 11, 8)
+    s.glide(Doing { act: .Dove }, [o.go(RIGHT, 6.4).go(UP, 20.4), o.go(RIGHT, 9.6).go(UP, 17.6), o.go(RIGHT, 6.0).go(UP, 14.8), o.go(RIGHT, 3.2).go(UP, 18.0)], 84, 10, 8)
+    s.glide(Doing { act: .Dove }, [o.go(RIGHT, -9.6).go(UP, 15.4), o.go(RIGHT, -13.0).go(UP, 12.6), o.go(RIGHT, -11.0).go(UP, 9.8), o.go(RIGHT, -8.6).go(UP, 12.2)], 88, 10, 8)
+    // A whole flock wheels round the two spires.
+    s.flock([v3(-14.5, 21.0, 4.5), v3(-9.5, 19.5, 9.5), v3(0.5, 18.0, 8.5), v3(5.0, 19.5, 1.0), v3(0.0, 22.5, -5.5), v3(-9.5, 24.0, -5.0)], 8, 132, 16)
+    s.glide(Doing { act: .Dove }, [o.go(RIGHT, 2.4).go(UP, 22.6), o.go(RIGHT, -2.8).go(UP, 23.8), o.go(RIGHT, -5.4).go(UP, 21.4), o.go(RIGHT, -0.6).go(UP, 20.2)], 90, 10, 8)
+    s
+}

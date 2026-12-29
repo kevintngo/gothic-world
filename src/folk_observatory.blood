@@ -1,0 +1,103 @@
+/// An evening at the observatory: the astronomer at his eyepiece, a class under the stars, and the keepers of the clockwork below.
+namespace city
+
+/// Where the clockwork stands, under the floor.
+const CELLAR: f32 = -3.75
+/// The floor of the gallery and the top of the platform the telescope turns on.
+const RAIL: f32 = 2.85
+const TURNTABLE: f32 = 0.51
+
+fn observatory_folk() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(900)
+    // The great telescope: one looks, one turns the wheel, one takes notes by the clock.
+    let master = s.dress(scholar(3, WINE, CREAM))
+    s.stay(master, v3(-4.07, 0.885, -0.29), 1.92, Doing { act: .Sit, high: 0.50 }, 12, 3)
+    let turner = s.dress(workman(5, MUSTARD, UMBER, CORAL))
+    s.stay(turner, v3(0.73, TURNTABLE, -0.724), 0.599, Doing { act: .Knead, far: 1.15 }, 12, 2)
+    let clerk = s.dress(lady(6, CORAL, CREAM))
+    s.stay(clerk, v3(-2.86, TURNTABLE, 1.70), 0.95, holding(.Stand, .Books, NAVY), 12, 3)
+
+    // The desks.
+    let left = s.dress(scholar(8, DEEP_GREEN, SAND))
+    s.stay(left, v3(-10.33, 0.04, 9.15), 0.95, Doing { act: .Write, high: 0.46, far: 0.75 }, 16, 3)
+    let asks = s.dress(gentleman(9, CORAL, NAVY, CREAM))
+    s.stay(asks, v3(-8.72, 0.04, 9.99), -2.19, doing(.Chat), 12, 2)
+    let right = s.dress(lady(10, WINE, BLUSH))
+    s.stay(right, v3(9.34, 0.04, -9.91), 0.55, Doing { act: .Ponder, high: 0.46, far: 0.75 }, 16, 3)
+
+    // A class under the painted stars.
+    let teacher = s.dress(scholar(12, WINE, MUSTARD))
+    s.busy(teacher, v3(5.30, 0.0, 6.15), 1.15, [(doing(.Chat), 12, 2, 2), (doing(.Point), 12, 2, 3)])
+    let pupils: [(f32, f32, u32, bool, Act); 5] = [(4.15, 5.55, CORAL, true, Act.Sit), (5.75, 4.85, MUSTARD, false, Act.Listen), (6.55, 5.35, DEEP_GREEN, true, Act.Point), (4.75, 7.45, TEAL, false, Act.Sit), (6.70, 6.75, LEMON, true, Act.Sit)]
+    for i in 0..5 {
+        let q = pupils[i]
+        let n = i.to_u32()
+        let who = if q.3 { s.dress(girl(2 + n * 3, q.2, CREAM)) } else { s.dress(boy(3 + n * 2, q.2, NAVY)) }
+        s.stay(who, v3(q.0, 0.0, q.1), facing(q.0, q.1, 5.30, 6.15), Doing { act: q.4, high: 0.07, side: if i % 2 == 0 { 1.0 } else { -1.0 } }, 12, 3)
+    }
+
+    // The small telescope, and somebody who would like a turn.
+    let peer = s.dress(gentleman(14, DEEP_GREEN, MUSTARD, UMBER))
+    s.stay(peer, v3(9.48, 0.0, 0.74), 2.20, Doing { act: .Peer, far: 1.14 }, 12, 3)
+    let next = s.dress(boy(6, CORAL, NAVY))
+    s.stay(next, v3(10.55, 0.0, 1.55), -2.35, doing(.Point), 12, 2)
+    // The globe.
+    let sailor = s.dress(hatted(gentleman(15, WINE, SAND, CREAM), .Tricorn, WINE, MUSTARD))
+    s.stay(sailor, v3(6.55, 0.0, -2.45), 1.35, doing(.Point), 12, 2)
+    let widow = s.dress(lady(16, MUSTARD, WINE))
+    s.stay(widow, v3(8.85, 0.0, -4.75), -0.55, doing(.Fan), 12, 2)
+
+    // Round and round the sundial.
+    let hare = s.dress(girl(5, CORAL, WHITE))
+    let ring = [go_to(9.2 + 1.45 * sin(f(i) / 8.0 * TAU), 9.2 + 1.45 * cos(f(i) / 8.0 * TAU)) for i in 0..8]
+    s.tour(hare, 0.0, holding(.Dash, .Pinwheel, MUSTARD), ring)
+    let hound = s.dress(boy(8, DEEP_GREEN, UMBER))
+    s.chase(hound, s.actors[s.actors.len() - 1].track.len() / 3, doing(.Dash))
+
+    // The owl has its supper.
+    let keeper = s.dress(workman(17, WINE, NAVY, 0))
+    s.stay(keeper, v3(-4.70, 0.0, 5.10), -0.79, doing(.Feed), 12, 2)
+    let fan = s.dress(girl(9, LEMON, CORAL))
+    s.stay(fan, v3(-6.05, 0.0, 6.45), 2.05, doing(.Clap), 12, 2)
+
+    // Along the wall and at the doors.
+    let maps: [(f32, f32, f32, f32, u32, Act, Prop); 7] = [
+        (-8.51, 0.0, 1.39, -1.21, DEEP_GREEN, Act.Stand, Prop.Books), (-8.06, 0.0, -4.99, -2.07, MUSTARD, Act.Point, Prop.Nothing), (-4.99, 0.0, -8.06, 0.35, CORAL, Act.Stand, Prop.Books),
+        (-9.12, RAIL, -0.74, 1.64, LEMON, Act.Fan, Prop.Nothing), (-8.18, RAIL, -5.06, 1.07, WINE, Act.Spy, Prop.Nothing), (-2.97, RAIL, -8.96, 0.21, CORAL, Act.Wave, Prop.Nothing), (5.93, 0.0, -8.25, 0.79, NAVY, Act.Folded, Prop.Nothing),
+    ]
+    for i in 0..maps.len() {
+        let q = maps[i]
+        let n = 20 + i.to_u32()
+        let who = if i == 3 || i == 5 { s.dress(lady(n, q.4, CREAM)) } else if i % 2 == 0 { s.dress(scholar(n, q.4, SAND)) } else { s.dress(gentleman(n, q.4, CREAM, UMBER)) }
+        s.stay(who, v3(q.0, q.1, q.2), q.3, holding(q.5, q.6, CRIMSON), 12, 3)
+    }
+    let host = s.dress(hatted(gentleman(28, MUSTARD, WINE, NAVY), .Top, NAVY, MUSTARD))
+    s.stay(host, v3(-8.25, 0.0, 5.93), 0.79, doing(.Bow), 16, 3)
+
+    // On the bench by the edge, and a stargazer next to it.
+    let she = s.dress(hatted(lady(29, CORAL, BLUSH), .Bonnet, CREAM, CORAL))
+    s.stay(she, v3(-0.52, 0.0, 10.75), 0.35, Doing { act: .Talk, high: 0.47 }, 12, 2)
+    let he = s.dress(gentleman(30, DEEP_GREEN, LEMON, CREAM))
+    s.stay(he, v3(0.52, 0.0, 10.75), -0.15, Doing { act: .Talk, high: 0.47, side: -1.0 }, 12, 2)
+    let gazer = s.dress(hatted(lady(31, LEMON, WINE), .Wide, WINE, LEMON))
+    s.stay(gazer, v3(-2.10, 0.0, 10.70), 0.34, doing(.Spy), 16, 3)
+
+    // The keepers of the clockwork.
+    let timer = s.dress(scholar(32, WINE, SAND))
+    s.stay(timer, v3(5.25, CELLAR, 11.15), 1.18, doing(.Folded), 12, 3)
+    let oiler = s.dress(workman(33, MUSTARD, UMBER, CORAL))
+    s.stay(oiler, v3(11.62, CELLAR, 4.72), 0.0, doing(.Feed), 12, 2)
+    let smith = s.dress(workman(35, CORAL, NAVY, 0))
+    s.stay(smith, v3(11.25, CELLAR, -7.80), -1.571, Doing { act: .Hammer, far: 0.80 }, 12, 2)
+    let maker = s.dress(workman(36, DEEP_GREEN, UMBER, MUSTARD))
+    s.stay(maker, v3(11.24, CELLAR, -9.10), -1.571, Doing { act: .Write, high: 0.48, far: 0.80 }, 16, 3)
+
+    // A couple goes all the way round the floor.
+    let beau = s.dress(hatted(gentleman(40, WINE, CREAM, SAND), .Top, UMBER, WINE))
+    s.tour(beau, 0.0, holding(.Stroll, .Cane, UMBER), [go_to(-6.6, 8.6), go_to(1.6, 8.9), go_to(5.4, 8.4), go_to(8.3, 5.6), go_to(8.7, 2.6), go_to(7.4, 0.2), stop_for(4.9, 1.7, 0.75, holding(.Stand, .Cane, UMBER), 12, 3, 2), go_to(2.2, 6.0), go_to(-2.2, 7.0), go_to(-5.6, 7.1)])
+    let belle = s.dress(lady(41, TEAL, CREAM))
+    s.beside(belle, -0.60, doing(.Stroll), doing(.Fan))
+    // The house cat makes the round of the zodiac.
+    s.tour(0, 0.0, Doing { act: .Cat, dye: GRAPHITE }, [go_to(1.7, 3.9), go_to(3.9, 1.7), stop_for(4.7, -1.3, 0.9, Doing { act: .Cat, dye: GRAPHITE, gait: 0.0 }, 12, 3, 3), go_to(3.9, 1.5), go_to(1.7, 3.7), go_to(-1.3, 4.6), stop_for(-3.4, 4.1, 0.5, Doing { act: .Cat, dye: GRAPHITE, gait: 0.0 }, 12, 3, 3), go_to(-1.3, 4.8)])
+    s
+}

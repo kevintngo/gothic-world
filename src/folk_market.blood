@@ -1,0 +1,131 @@
+/// Market day: the stalls are open, the carousel turns, a couple dances and the children watch the puppets.
+namespace city
+
+fn market_folk() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(700)
+    // `carousel_ride` puts the first four on the horses.
+    let _ = s.dress(boy(4, TEAL, UMBER))
+    let _ = s.dress(boy(9, MUSTARD, NAVY))
+    let _ = s.dress(hatted(lady(7, TEAL, IVORY), .Bonnet, IVORY, TEAL))
+    let _ = s.dress(hatted(boy(12, CRIMSON, UMBER), .Cap, TEAL, 0))
+
+    // The sellers and those who buy.
+    let fruit = s.dress(hatted(maid(11, TEAL, CRIMSON, IVORY), .Scarf, MUSTARD, 0))
+    s.stay(fruit, v3(2.30, 0.0, -2.10), 0.75, Doing { act: .Sell, hold: .Fruit, dye: CRIMSON }, 12, 2)
+    let baker = s.dress(hatted(workman(13, IVORY, NAVY, IVORY), .Cook, WHITE, 0))
+    s.stay(baker, v3(3.75, 0.0, -2.30), 0.60, Doing { act: .Sell, hold: .Bread }, 12, 2)
+    let hungry = s.dress(boy(6, CRIMSON, UMBER))
+    s.stay(hungry, v3(4.65, 0.0, -1.90), -2.05, doing(.Point), 12, 2)
+    let draper = s.dress(lady(14, CRIMSON, MUSTARD))
+    s.stay(draper, v3(6.15, 0.0, -2.15), 0.80, Doing { act: .Sell, hold: .Cloth, dye: TEAL }, 12, 2)
+    let picky = s.dress(hatted(lady(15, MUSTARD, TEAL), .Bonnet, IVORY, TEAL))
+    s.stay(picky, v3(7.25, 0.0, -2.05), -2.75, doing(.Chat), 12, 2)
+    let aunt = s.dress(hatted(maid(16, NAVY, WINE, WHITE), .Bonnet, WHITE, 0))
+    s.stay(aunt, v3(8.15, 0.0, -2.25), -1.10, holding(.Stand, .Basket, ORANGE), 12, 3)
+    let florist = s.dress(hatted(maid(17, OLIVE, CRIMSON, WHITE), .Straw, SAND, CRIMSON))
+    s.stay(florist, v3(9.10, 0.0, 2.95), 0.65, Doing { act: .Sell, hold: .Bloom, dye: CRIMSON }, 12, 2)
+    let shy = s.dress(hatted(gentleman(18, TEAL, MUSTARD, SAND), .Straw, SAND, TEAL))
+    s.stay(shy, v3(8.55, 0.0, 1.55), 0.75, holding(.Stand, .Bouquet, ROSE), 12, 3)
+    let farmer = s.dress(hatted(workman(19, OLIVE, UMBER, CRIMSON), .Straw, SAND, UMBER))
+    s.stay(farmer, v3(0.55, 0.0, 10.05), 0.85, Doing { act: .Sell, hold: .Fruit, dye: ORANGE }, 12, 2)
+    let cook = s.dress(hatted(maid(20, CRIMSON, TEAL, IVORY), .Scarf, IVORY, 0))
+    s.stay(cook, v3(-1.95, 0.0, 8.40), 0.45, holding(.Chat, .Basket, MUSTARD), 12, 2)
+    let lights = s.dress(hatted(gentleman(21, WINE, MUSTARD, UMBER), .Top, WINE, MUSTARD))
+    s.stay(lights, v3(-2.25, 0.0, 6.35), 0.85, holding(.Stand, .Lantern, MUSTARD), 12, 3)
+    let pots = s.dress(hatted(lady(22, IVORY, CRIMSON), .Wide, CRIMSON, IVORY))
+    s.stay(pots, v3(-2.05, 0.0, 2.55), -1.30, doing(.Chat), 12, 2)
+    let wish = s.dress(girl(7, MUSTARD, WHITE))
+    s.stay(wish, v3(-2.20, 0.0, 4.55), -1.95, doing(.Point), 12, 2)
+
+    // Under the golden tree.
+    let sits: [(f32, u32, Act, Prop); 3] = [(0.98, 23, Act.Read, Prop.Nothing), (0.10, 24, Act.Talk, Prop.Nothing), (-0.55, 25, Act.Talk, Prop.Nothing)]
+    for i in 0..3 {
+        let q = sits[i]
+        let who = if i == 0 { s.dress(hatted(gentleman(q.1, NAVY, CRIMSON, SAND), .Tricorn, NAVY, 0)) } else if i == 1 { s.dress(lady(q.1, CRIMSON, IVORY)) } else { s.dress(hatted(gentleman(q.1, OLIVE, IVORY, UMBER), .Beret, CRIMSON, 0)) }
+        s.stay(who, v3(10.75 + 0.96 * sin(q.0), 0.0, -2.35 + 0.96 * cos(q.0)), q.0, Doing { act: q.2, high: 0.45, side: if i == 1 { -1.0 } else { 1.0 } }, 12, 3)
+    }
+
+    // The band and the dancers.
+    let fiddler = s.dress(hatted(gentleman(26, CRIMSON, MUSTARD, IVORY), .Tricorn, TEAL, MUSTARD))
+    s.stay(fiddler, v3(2.70, 0.0, 9.00), 1.05, doing(.Violin), 12, 2)
+    let piper = s.dress(hatted(workman(27, TEAL, MUSTARD, CRIMSON), .Beret, CRIMSON, 0))
+    s.stay(piper, v3(3.35, 0.0, 8.35), 0.80, doing(.Flute), 12, 2)
+    let man = s.dress(gentleman(28, NAVY, CRIMSON, IVORY))
+    let maiden = s.dress(lady(29, ORANGE, IVORY))
+    s.waltz(man, maiden, [v3(5.05, 0.0, 10.55), v3(5.95, 0.0, 9.70), v3(5.05, 0.0, 8.95), v3(4.20, 0.0, 9.70)], 4, 24)
+    let claps: [(f32, f32, u32); 3] = [(5.80, 8.15, TEAL), (6.65, 8.40, MUSTARD), (7.25, 9.05, WINE)]
+    for i in 0..3 {
+        let q = claps[i]
+        let who = if i == 1 { s.dress(girl(8, q.2, IVORY)) } else if i == 0 { s.dress(lady(30, q.2, MUSTARD)) } else { s.dress(gentleman(31, q.2, IVORY, UMBER)) }
+        s.stay(who, v3(q.0, 0.0, q.1), facing(q.0, q.1, 5.05, 9.75), doing(.Clap), 12, 2)
+    }
+
+    // The puppet show.
+    let barker = s.dress(hatted(gentleman(32, ORANGE, TEAL, NAVY), .Top, NAVY, ORANGE))
+    s.stay(barker, v3(8.95, 0.0, 7.25), 0.55, doing(.Wave), 12, 2)
+    let seats: [(f32, f32, u32, Act); 7] = [(9.75, 8.75, CRIMSON, Act.Cheer), (10.35, 8.78, TEAL, Act.Sit), (10.90, 8.75, MUSTARD, Act.Cheer), (9.85, 9.70, OLIVE, Act.Sit), (10.85, 9.72, WINE, Act.Cheer), (9.70, 10.65, ORANGE, Act.Cheer), (10.85, 10.65, NAVY, Act.Sit)]
+    for i in 0..seats.len() {
+        let q = seats[i]
+        let n = 33 + i.to_u32()
+        let who = if i % 2 == 0 { s.dress(girl(n, q.2, IVORY)) } else { s.dress(boy(n, q.2, UMBER)) }
+        s.stay(who, v3(q.0, 0.0, q.1), PI + 0.25 * sin(f(i) * 2.3), Doing { act: q.3, high: 0.445 }, 12, 2)
+    }
+
+    // The inn.
+    let tables: [(f32, f32); 3] = [(-10.4, 10.75), (-8.2, 10.55), (-6.0, 10.8)]
+    let taken: [(u64, u64, u32, Act); 7] = [(0, 0, TEAL, Act.Talk), (0, 2, CRIMSON, Act.Sip), (1, 0, IVORY, Act.Sip), (1, 1, OLIVE, Act.Cheer), (1, 2, WINE, Act.Talk), (2, 0, MUSTARD, Act.Talk), (2, 1, NAVY, Act.Sip)]
+    for i in 0..taken.len() {
+        let q = taken[i]
+        let c = tables[q.0]
+        let a = f(q.1) * TAU / 3.0 + c.0
+        let n = 42 + i.to_u32()
+        let who = if i % 3 == 1 { s.dress(lady(n, q.2, IVORY)) } else if i % 3 == 0 { s.dress(gentleman(n, q.2, SAND, UMBER)) } else { s.dress(hatted(workman(n, q.2, NAVY, CRIMSON), .Beret, q.2, 0)) }
+        s.stay(who, v3(c.0 + 0.98 * cos(a), 0.0, c.1 + 0.98 * sin(a)), std.f32.atan2(-cos(a), -sin(a)), Doing { act: q.3, high: 0.46, side: if i % 2 == 0 { 1.0 } else { -1.0 } }, 12, 2)
+    }
+    let inn = s.dress(maid(50, CRIMSON, TEAL, WHITE))
+    s.stay(inn, v3(-7.05, 0.0, 9.70), 0.35, holding(.Stand, .Tray, IVORY), 12, 3)
+    let sitter = s.dress(boy(11, ORANGE, NAVY))
+    s.stay(sitter, v3(-2.62, 0.0, 10.85), 0.55, Doing { act: .Sip, high: 0.46 }, 12, 3)
+
+    // In the cellars: the baker, and two friends by candle light.
+    let oven = s.dress(hatted(workman(51, IVORY, SAND, WHITE), .Cook, WHITE, 0))
+    s.stay(oven, v3(0.55, -3.35, 11.72), -0.35, holding(.Stand, .Loaf, SAND), 12, 3)
+    let one = s.dress(gentleman(52, TEAL, IVORY, UMBER))
+    s.stay(one, v3(8.00, -3.35, 11.64), 1.55, Doing { act: .Talk, high: 0.46 }, 12, 2)
+    let two = s.dress(workman(53, MUSTARD, NAVY, CRIMSON))
+    s.stay(two, v3(9.93, -3.35, 11.50), -1.45, Doing { act: .Sip, high: 0.46 }, 12, 2)
+
+    // On the steps of the gate.
+    for i in 0..3 {
+        let q = [(0.55f32, 1.60f32, 2.85f32, 0.10f32), (-0.65, 1.067, 4.08, 0.45), (0.45, 0.533, 5.0, -0.5)][i]
+        let p = gate().point(v3(q.0, q.1, q.2))
+        let who = if i == 0 { s.dress(hatted(gentleman(54, WINE, MUSTARD, IVORY), .Tricorn, WINE, MUSTARD)) } else if i == 1 { s.dress(lady(55, MUSTARD, CRIMSON)) } else { s.dress(girl(13, TEAL, WHITE)) }
+        s.stay(who, p, 0.44 + q.3, if i == 0 { doing(.Wave) } else if i == 1 { holding(.Stand, .Flowers, CRIMSON) } else { doing(.Wave) }, 12, 2)
+    }
+
+    // A couple walks round the carousel.
+    let beau = s.dress(hatted(gentleman(57, TEAL, IVORY, SAND), .Top, UMBER, TEAL))
+    let ring = [go_to(4.2 + 3.45 * sin(f(i) / 8.0 * TAU), 3.9 + 3.45 * cos(f(i) / 8.0 * TAU)) for i in 1..8]
+    ring.push(stop_for(4.2, 7.35, 0.70, holding(.Stand, .Cane, UMBER), 12, 3, 2))
+    s.tour(beau, 0.0, holding(.Stroll, .Cane, UMBER), ring)
+    let belle = s.dress(hatted(lady(58, CRIMSON, IVORY), .Bonnet, IVORY, CRIMSON))
+    s.beside(belle, -0.60, holding(.Stroll, .Parasol, MUSTARD), holding(.Chat, .Parasol, MUSTARD))
+    // A boy with his hoop, and a dog after it.
+    let racer = s.dress(boy(14, ORANGE, NAVY))
+    s.tour(racer, 0.0, holding(.Dash, .Hoop, CRIMSON), [go_to(8.3, -0.80), go_to(8.5, -1.35), go_to(3.2, -1.35), go_to(3.0, -0.80)])
+    s.chase(0, 9, Doing { act: .Dog, dye: OCHRE, side: -1.0 })
+    // Balloons.
+    let balloons = s.dress(hatted(gentleman(60, IVORY, CRIMSON, TEAL), .Straw, SAND, CRIMSON))
+    s.tour(balloons, 0.0, holding(.Stroll, .Balloons, CRIMSON), [go_to(-1.4, 7.50), stop_for(-0.75, 7.30, 0.80, holding(.Stand, .Balloons, CRIMSON), 12, 3, 3), go_to(-4.6, 7.65), stop_for(-5.3, 7.75, 0.75, holding(.Stand, .Balloons, CRIMSON), 12, 3, 2)])
+    let please = s.dress(girl(10, CRIMSON, WHITE))
+    s.stay(please, v3(-0.20, 0.0, 6.35), -0.40, doing(.Point), 12, 2)
+
+    // Doves on the stones and round the tower.
+    s.rest(Doing { act: .Doves, far: 0.75, high: 6.0, dye: 5 }, v3(8.15, 0.0, 10.45), 0.0, 24, 2)
+    let o = EYE.mul(-8.0)
+    s.glide(Doing { act: .Dove }, [o.go(RIGHT, -8.6).go(UP, 22.0), o.go(RIGHT, -5.0).go(UP, 23.4), o.go(RIGHT, -3.0).go(UP, 20.6), o.go(RIGHT, -7.0).go(UP, 19.4)], 88, 10, 8)
+    s.glide(Doing { act: .Dove }, [o.go(RIGHT, 4.6).go(UP, 25.0), o.go(RIGHT, 8.2).go(UP, 22.4), o.go(RIGHT, 5.4).go(UP, 20.0), o.go(RIGHT, 2.4).go(UP, 22.8)], 84, 10, 8)
+    s.glide(Doing { act: .Dove }, [o.go(RIGHT, -3.6).go(UP, 27.2), o.go(RIGHT, 1.2).go(UP, 28.4), o.go(RIGHT, 5.6).go(UP, 27.0), o.go(RIGHT, 1.0).go(UP, 25.4)], 96, 11, 8)
+    s.glide(Doing { act: .Dove }, [o.go(RIGHT, 9.8).go(UP, 18.8), o.go(RIGHT, 13.0).go(UP, 16.8), o.go(RIGHT, 11.0).go(UP, 14.4), o.go(RIGHT, 8.8).go(UP, 16.6)], 80, 9, 8)
+    s
+}

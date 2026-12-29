@@ -1,0 +1,137 @@
+/// The opera house on a full night: an aria, then applause. Everybody keeps the same time.
+namespace city
+
+/// How long the music lasts and how long the applause, in twelfths of a second.
+const ARIA: u64 = 96
+const HANDS: u64 = 36
+
+/// What a listener does while the music plays, and how it is counted: drawings, how long each is held, how many rounds.
+fn listener(n: u64, high: f32) -> (Doing, u64, u64, u64) {
+    match n % 5 {
+        0 => (Doing { act: Act.Talk, high }, 6, 4, ARIA / 24)
+        _ => (Doing { act: Act.Sit, high }, 4, 6, ARIA / 24)
+    }
+}
+/// Somebody in the audience, on a seat whose top is `high` above the floor at `at`.
+fn Stage.spectator(mut s: Stage, n: u32, at: V3, turn: f32, high: f32) needs { std.tasks.Tasks } {
+    let coats: [u32; 7] = [NAVY, TEAL, WINE, GRAPHITE, EMERALD, PLUM, PETROL]
+    let gowns: [u32; 8] = [YELLOW, SKYBLUE, WHITE, EMERALD, LILAC, ORANGE, TEAL, PINK]
+    let who = if hash(n * 7 + 3) % 2 == 0 {
+        s.dress(gentleman(n, coats[(n % 7).to_u64()], MUSTARD, SAND))
+    } else {
+        s.dress(lady(n, gowns[(n % 8).to_u64()], WHITE))
+    }
+    let h = hash(n * 13 + 1).to_u64()
+    if h % 11 == 0 { s.stay(who, at, turn, Doing { act: .Doze, high }, 12, 4) } else {
+        s.busy(who, at, turn, [listener(h, high), (Doing { act: Act.Cheer, high }, 4, 3, HANDS / 12)])
+        s.late(h % 5)
+    }
+    let i = s.actors.len() - 1
+    s.actors[i].ppm = 116.0
+}
+
+fn opera_folk() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(800)
+    s.together = true
+    // On the stage: a captain and the one he sails home to.
+    let deck_ = STAGE_HIGH
+    let diva = s.dress((Body { woman: true, tall: 1.70 }, Wear { main: SCARLET, band: YELLOW, train: 0.55, gilt: true, skin: HONEY, hair: RAVEN, style: .Long, arms: 3, collar: 0 }))
+    s.busy(diva, v3(2.35, deck_, -8.10), 0.10, [(doing(.Sing), 16, 3, ARIA / 48), (doing(.Bow), 12, 3, 1)])
+    let captain = s.dress(hatted(cloaked(gentleman(6, NAVY, YELLOW, WHITE), CRIMSON), .Tricorn, NAVY, YELLOW))
+    s.busy(captain, v3(0.95, deck_, -8.25), 0.75, [(Doing { act: .Sing, side: -1.0 }, 16, 3, ARIA / 48), (Doing { act: .Bow, side: -1.0 }, 12, 3, 1)])
+    // The sea around them, danced.
+    let foam_: [(f32, f32, f32, u32); 4] = [(-3.35, -8.15, 0.9, SKYBLUE), (-1.75, -8.45, 0.6, WHITE), (4.30, -8.45, 0.5, WHITE), (5.75, -8.10, 0.2, SKYBLUE)]
+    for i in 0..4 {
+        let q = foam_[i]
+        let n = i.to_u32()
+        let p = lady(40 + n * 3, q.3, WHITE)
+        let dancer = s.dress((Body { tall: 1.64, girth: 0.92, ..p.0 }, Wear { long: 3.1, flare: 0.62, hose: WHITE, shoes: ROSE, style: .Bun, arms: 3, collar: 0, ..p.1 }))
+        s.pirouette(dancer, v3(q.0, deck_, q.1), q.2, 7)
+        s.late(i % 2 * 6)
+    }
+    let hand = s.dress(workman(11, UMBER, GRAPHITE, GRAPHITE))
+    s.stay(hand, v3(9.95, deck_, -10.75), PI * 0.5, Doing { act: .Haul, far: 1.55, high: 1.0 }, 12, 2)
+
+    // The pit.
+    let pit = PIT_FLOOR
+    let all = music_desks()
+    let black: [u32; 4] = [GRAPHITE, NAVY, GRAPHITE, EBONY]
+    for i in 0..all.len() {
+        let d = all[i]
+        let n = i.to_u32()
+        let who = if i % 3 == 1 { s.dress(lady(60 + n, GRAPHITE, WHITE)) } else { s.dress(gentleman(61 + n, black[i % 4], WHITE, GRAPHITE)) }
+        let play: Act = if i < 4 { .Violin } else if i < 6 { .Flute } else { .Cello }
+        s.busy(who, v3(d.x, pit, d.z), d.turn, [(Doing { act: play, high: 0.51, far: if i < 6 { 1.0 } else { 0.0 } }, 12, 2, ARIA / 24), (Doing { act: .Sit, high: 0.51 }, 12, 3, 1)])
+    }
+    let bass = s.dress(gentleman(72, NAVY, WHITE, GRAPHITE))
+    s.busy(bass, v3(5.45, pit, -4.72), desk_turn(5.45, -4.72, BATON.x, BATON.y), [(Doing { act: .Cello, high: 0.80, far: 1.0 }, 12, 2, ARIA / 24), (Doing { act: .Sit, high: 0.80 }, 12, 3, 1)])
+    let harpist = s.dress(lady(74, WHITE, YELLOW))
+    s.busy(harpist, v3(-3.30, pit, -4.72), 1.85, [(Doing { act: .Harp, high: 0.51 }, 12, 2, ARIA / 24), (Doing { act: .Sit, high: 0.51 }, 12, 3, 1)])
+    let keys = s.dress(gentleman(75, PLUM, WHITE, GRAPHITE))
+    s.stay(keys, v3(-4.42, pit, -4.96), -PI * 0.5, Doing { act: .Write, high: 0.51, far: 0.96 }, 12, 2)
+    let drums = s.dress(gentleman(77, GRAPHITE, WHITE, GRAPHITE))
+    s.busy(drums, v3(6.98, pit, -5.10), -0.30, [(Doing { act: .Drum, far: 1.0 }, 12, 2, ARIA / 24), (doing(.Listen), 12, 3, 1)])
+    let maestro = s.dress((Body { tall: 1.80 }, Wear { garb: .Coat, main: GRAPHITE, vest: WHITE, under: WHITE, legs: GRAPHITE, long: 3.2, band: 0, collar: 1, hair: SILVER, style: .Swept, beard: .Chin }))
+    s.busy(maestro, v3(BATON.x, pit + 0.255, BATON.y), PI, [(doing(.Conduct), 24, 2, ARIA / 48), (doing(.Listen), 12, 3, 1)])
+
+    // The stalls, a little more than half full.
+    let n: u32 = 100
+    for r in 0..STALL_ROWS { for side in 0..2 { for i in 0..STALLS_PER_SIDE {
+        n += 1
+        if hash(n * 31) % 100 > 50 { continue }
+        let e = stall_at(r, if side == 0 { 1.0 } else { -1.0 }, i)
+        s.spectator(n, e.o, std.f32.atan2(e.z.x, e.z.z), 0.48)
+    } } }
+    // The boxes: two by two.
+    for t in 0..2 { for i in 0..5 {
+        n += 3
+        let z = loge_bay(i)
+        let y = LOGE_FLOORS[t]
+        if (t * 5 + i) % 4 == 3 { continue }
+        s.spectator(n, v3(-9.94, y, z - 0.80), 1.92, 0.51)
+        if (t + i) % 3 != 1 { s.spectator(n + 1, v3(-10.10, y, z), 1.92, 0.51) }
+    } }
+    // The gallery.
+    let seats: [f32; 24] = [5.98, 5.44, 4.89, 4.35, 3.81, 3.26, 2.28, 1.74, 1.19, 0.65, 0.11, -0.44, -1.42, -1.96, -2.51, -3.05, -3.59, -4.14, -5.12, -5.66, -6.21, -6.75, -7.29, -7.84]
+    for row in 0..2 { for i in 0..24 {
+        n += 1
+        if hash(n * 57) % 100 > if row == 0 { 52 } else { 34 } { continue }
+        s.spectator(n, v3(if row == 0 { -10.31 } else { -11.17 }, if row == 0 { 8.715 } else { 8.955 }, seats[i]), PI * 0.5, 0.48)
+    } }
+
+    // The foyer.
+    let bar = s.dress(maid(81, GRAPHITE, CRIMSON, WHITE))
+    s.stay(bar, v3(7.93, 0.0, 5.38), 0.12, holding(.Stand, .Tray, WHITE), 12, 3)
+    let guest_ = s.dress(gentleman(82, EMERALD, YELLOW, SAND))
+    s.stay(guest_, v3(8.08, 0.0, 6.74), 2.75, doing(.Chat), 12, 2)
+    let other = s.dress(lady(83, YELLOW, WHITE))
+    s.stay(other, v3(9.02, 0.0, 6.80), -2.30, doing(.Fan), 12, 2)
+    let flowers = s.dress(hatted(maid(85, TEAL, WHITE, WHITE), .Bonnet, WHITE, TEAL))
+    s.stay(flowers, v3(-7.45, 0.0, 7.55), 0.785, Doing { act: .Sell, hold: .Bloom, dye: CRIMSON }, 12, 2)
+    let beau = s.dress(gentleman(86, WINE, SAND, CREAM))
+    s.stay(beau, v3(-6.55, 0.0, 8.80), -2.45, holding(.Chat, .Bouquet, WHITE), 12, 2)
+    let sofa = s.dress(lady(88, SKYBLUE, WHITE))
+    s.stay(sofa, v3(-9.15, 0.0, 1.66), 1.20, Doing { act: .Fan, high: 0.47, far: 1.0, dye: YELLOW }, 12, 2)
+    let sofa_ = s.dress(gentleman(89, PLUM, YELLOW, SAND))
+    s.stay(sofa_, v3(-9.15, 0.0, 2.55), 1.95, Doing { act: .Talk, high: 0.47 }, 12, 3)
+    let rest_ = s.dress(hatted(lady(91, EMERALD, WHITE), .Wide, WHITE, EMERALD))
+    s.stay(rest_, v3(6.9 + 0.78 * sin(0.45), 0.0, 8.9 + 0.78 * cos(0.45)), 0.45, Doing { act: .Read, dye: CRIMSON, high: 0.45 }, 16, 3)
+    let nap = s.dress(gentleman(92, GRAPHITE, CRIMSON, SAND))
+    s.stay(nap, v3(6.9 + 0.78 * sin(-0.75), 0.0, 8.9 + 0.78 * cos(-0.75)), -0.75, Doing { act: .Doze, high: 0.45 }, 12, 4)
+    // Two who study the playbill, and a boy who would rather run.
+    let he = s.dress(hatted(gentleman(93, NAVY, CREAM, SAND), .Top, GRAPHITE, CRIMSON))
+    s.tour(he, 0.0, holding(.Stroll, .Cane, UMBER), [go_to(-5.35, 7.6), go_to(-5.4, 9.8), stop_for(-2.75, 10.05, -2.75, holding(.Chat, .Cane, UMBER), 12, 2, 3), go_to(-1.35, 9.3), go_to(-1.6, 7.6), go_to(-3.4, 7.05)])
+    let she = s.dress(lady(94, WHITE, SKYBLUE))
+    s.beside(she, 0.60, doing(.Stroll), doing(.Fan))
+    let usher = s.dress(maid(96, CRIMSON, GRAPHITE, WHITE))
+    s.tour(usher, 0.0, holding(.Stroll, .Tray, WHITE), [go_to(1.6, 4.0), go_to(1.7, -1.1), go_to(4.7, -1.8), go_to(8.5, -3.1), go_to(9.6, -1.2), go_to(9.6, 3.0), go_to(7.3, 4.65), go_to(3.4, 5.35)])
+    let kid = s.dress(boy(97, WHITE, NAVY))
+    s.tour(kid, 0.0, doing(.Dash), [go_to(1.2, 10.4), go_to(1.2, 6.8), go_to(3.3, 6.9), go_to(4.2, 10.0), go_to(2.6, 11.0)])
+    // On the stair.
+    for q in [(3u64, 98u32, false), (9, 99, true)] {
+        let a = f(q.0) * PI / 34.0
+        let who = if q.2 { s.dress(lady(q.1, ORANGE, WHITE)) } else { s.dress(gentleman(q.1, TEAL, CREAM, SAND)) }
+        s.stay(who, v3(STAIR_MID.x - 2.9 * sin(a), 2.9 * f(q.0 + 1) / 17.0, STAIR_MID.y + 2.9 * cos(a)), if q.2 { 0.9 } else { -2.0 }, if q.2 { Doing { act: .Fan, dye: ORANGE } } else { doing(.Wave) }, 12, 2)
+    }
+    s
+}

@@ -1,0 +1,321 @@
+/// The harbor: a tall ship with a cathedral window in her stern lies at the quay, under gabled houses and a lighthouse,
+/// and the green sea is cut open at the edge so the fish can be seen.
+namespace city
+
+const TIDE: f32 = -0.9
+const BED: f32 = -4.3
+/// Where the quay ends: along the ship, around the little basin for boats, and along the mole.
+const QUAY: f32 = 2.9
+const SLIP_X: f32 = 7.5
+const SLIP_Z: f32 = -3.5
+const MOLE: f32 = -7.4
+
+/// Edge stones along local x, from `x0` to `x1`, with their outer face on local z = 0.
+fn Kit.edge_stones(mut k: Kit, x0: f32, x1: f32, seed: u32) {
+    let look = k.look
+    let d = dice(seed)
+    k.look = KERB
+    let x = x0
+    while x < x1 {
+        let w = d.span(0.8, 1.5)
+        let e = if x + w > x1 - 0.5 { x1 } else { x + w }
+        k.box(x + 0.012, -0.30, -0.55, e - 0.012, 0.05 + d.sway(0.014), 0.05 + d.sway(0.02))
+        x = e
+    }
+    k.look = look
+}
+
+fn Kit.harbor_ground(mut k: Kit) {
+    // The quay, the terrace, the mole and their paving.
+    k.look = STONE
+    k.box(-12.0, -1.7, -12.0, SLIP_X, -0.05, QUAY)
+    k.box(SLIP_X, -1.7, -12.0, 11.7, -0.05, SLIP_Z)
+    k.box(-12.0, -1.7, QUAY, MOLE, -0.05, 11.7)
+    k.look = COBBLES
+    k.ground(-12.0, -12.0, SLIP_X, QUAY, 0.0)
+    k.ground(SLIP_X, -12.0, 12.0, SLIP_Z, 0.0)
+    k.ground(-12.0, QUAY, MOLE, 12.0, 0.0)
+    k.look = WATER
+    k.ground(MOLE, QUAY, 12.0, 12.0, TIDE)
+    k.ground(SLIP_X, SLIP_Z, 12.0, QUAY, TIDE)
+    let a = k.put(shift(0.0, 0.0, QUAY))
+    k.edge_stones(MOLE, SLIP_X, 3)
+    k.at = a
+    let b = k.put(shift(SLIP_X, 0.0, 0.0).then(turn_y(PI * 0.5)))
+    k.edge_stones(-QUAY, -SLIP_Z, 4)
+    k.at = b
+    let c = k.put(shift(0.0, 0.0, SLIP_Z))
+    k.edge_stones(SLIP_X, 12.0, 5)
+    k.at = c
+    let e = k.put(shift(MOLE, 0.0, 0.0).then(turn_y(PI * 0.5)))
+    k.edge_stones(-12.0, -QUAY, 6)
+    k.at = e
+
+    // The two near sides: masonry under the land, the open sea beside it, and rock hanging below both.
+    for q in 0..2 {
+        let s = k.put(if q == 0 { shift(0.0, 0.0, 12.0) } else { shift(12.0, 0.0, 0.0).then(turn_y(PI * 0.5)) })
+        let land = if q == 0 { v2(-12.0, MOLE) } else { v2(-SLIP_Z, 12.0) }
+        let sea = if q == 0 { v2(MOLE, 12.0) } else { v2(-12.0, -SLIP_Z) }
+        k.edge_stones(land.x, land.y, 7 + q.to_u32())
+        k.look = STONE
+        k.box(land.x, BED - 0.20, -0.4, land.y, -0.28, 0.0)
+        k.look = CARVED
+        k.box(land.x, -1.02, -0.1, land.y, -0.84, 0.07)
+        k.box(land.x, BED - 0.20, -0.1, land.y, BED + 0.10, 0.10)
+        k.sea_face(sea.x, sea.y, TIDE, BED, q == 0, if q == 0 { [v2(3.1, 6.0)] } else { [v2(-3.4, 0.2)] }, 40 + q.to_u32())
+        k.look = EARTH
+        k.box(-12.0, BED - 0.46, -0.5, 12.0, BED - 0.18, -0.02)
+        k.crag(BED - 0.34, 51 + q.to_u32())
+        for i in 0..5 {
+            let sx = mix(land.x + 0.4, land.y - 0.3, (f(i) + 0.5) / 5.0) + k.dice.sway(0.35)
+            let b2 = k.put(shift(sx, 0.03, 0.08))
+            k.trailer(k.dice.span(0.6, 2.2), [GREEN, SAGE, DEEP_GREEN], if q == 0 { CORAL } else { YELLOW }, 0.34)
+            k.at = b2
+        }
+        if q == 0 {
+            // A water gate under the lighthouse.
+            let g = k.put(shift(-9.7, BED + 0.15, 0.0))
+            k.look = VOID
+            let p = opening(0.0, 0.0, 0.85, 1.10, 1.7, 9)
+            let _ = k.fresh()
+            for i in 1..p.len() - 1 { k.flat3(v3(p[0].x, p[0].y, 0.012), v3(p[i].x, p[i].y, 0.012), v3(p[i + 1].x, p[i + 1].y, 0.012)) }
+            k.look = IRON
+            for i in 0..6 { let x = -0.70 + 0.28 * f(i); k.rod(v3(x, 0.0, 0.03), v3(x, 2.10 - 1.1 * abs(x) * abs(x), 0.03), 0.026, 5) }
+            for y in [0.5f32, 1.2] { k.rod(v3(-0.85, y, 0.04), v3(0.85, y, 0.04), 0.022, 5) }
+            k.look = CARVED
+            k.roll(opening(0.0, 0.0, 0.94, 1.10, 1.7, 9), 0.0, 0.11, false)
+            k.bar([v2(q2.x, 1.10 + q2.y) for q2 in arch(1.18, 1.65, 9)], 0.0, 0.12, 0.12, false)
+            k.at = g
+            // What lives in the sea.
+            let o = k.put(shift(5.05, BED + 0.22, 0.10))
+            k.octopus(1.45, CORAL)
+            k.at = o
+            let h = k.put(shift(3.75, BED + 0.13, 0.06).then(turn_z(0.10)))
+            k.chest(1.05)
+            k.at = h
+            for w in [(-6.2f32, 0.9f32), (10.6, -0.7)] { let j = k.put(shift(w.0, BED + 0.10, 0.22).then(turn_z(w.1))); k.amphora(0.80, TERRACOTTA); k.at = j }
+        } else {
+            // Cellar windows of the tavern, lit from inside.
+            for x in [5.75f32, 9.75] { k.window(x, BED + 0.85, 0.66, 1.15, 2, GLASS_GOLD, -0.015) }
+            k.look = GILT
+            k.star_plate(7.75, -2.35, 0.42, 8, 0.06)
+            k.roll(ring2(7.75, -2.35, 0.55, 26), 0.0, 0.06, true)
+            let g = k.put(shift(-1.6, BED + 0.16, 0.0))
+            k.sunken_arch(0.95, 1.35, SURF)
+            k.at = g
+        }
+        k.at = s
+    }
+}
+
+pub fn harbor() -> Room {
+    let k = Kit.new(71)
+    k.harbor_ground()
+
+    // The ship, with room to walk along the quay beside her.
+    let ship = k.put(shift(2.9, TIDE, 6.35).then(turn_y(PI * 0.5)))
+    k.tall_ship(-1.0, 0.14)
+    k.at = ship
+
+    // Houses in a row, their fronts to the water and the sun.
+    let row = k.put(shift(0.0, 0.0, -7.4))
+    let homes: Vec<(f32, House)> = [
+        (-9.75, House { w: 4.3, floors: 2, story: 2.2, rise: 3.3, gable: .Point, wall: SURF, shutter: CORAL, door: CORAL, flower: YELLOW, seed: 6, seen: 1.0, roof: SLATES }),
+        (-0.40, House { w: 4.4, floors: 2, story: 2.15, rise: 2.8, gable: .Bell, wall: SALMON, door: PETROL, flower: WHITE, windows: 2, seed: 4, seen: 1.0, roof: SLATES }),
+        (4.15, House { w: 4.5, floors: 2, story: 2.1, rise: 2.8, gable: .Steps, wall: IVORY, trim: LEMON, shutter: PETROL, door: CORAL, flower: CORAL, seed: 9, right: false, seen: 1.0, flank: true, roof: SLATES }),
+    ]
+    for h in homes { let b = k.put(shift(h.0, 0.0, 0.0)); k.house(h.1); k.at = b }
+    let hall = k.put(shift(-5.05, 0.0, 0.0))
+    k.guildhall(4.8, 4.5, LEMON, IVORY, CORAL)
+    k.at = hall
+    k.oriel(-0.34, 3.35, 0.56, 1.75, SALMON, IVORY, SLATES, WHITE)
+    let corner = k.put(shift(6.40, 0.0, 0.0))
+    k.turret(0.66, 3.45, 8.05, IVORY, LEMON, SPIRE)
+    k.at = corner
+    k.climber(1.35, 2.35, 6.4, 3, [GREEN, DEEP_GREEN, SAGE], ROSE, 0.55)
+    k.sign(-11.55, 2.95, 1, PETROL)
+    k.sign(-2.35, 3.0, 5, CORAL)
+    k.sign(5.55, 2.95, 0, PETROL)
+    k.at = row
+    for s in [1.0f32, -1.0] { k.look = PLASTER; k.dye = TERRACOTTA; k.turned(-5.05 + s * 1.30, 0.0, -6.15, [v2(0.24, 0.0), v2(0.34, 0.42), v2(0.38, 0.44), v2(0.38, 0.52), v2(0.0, 0.48)], 16); k.dye = 0; k.cypress(-5.05 + s * 1.30, 0.45, -6.15, 1.9, 0.30) }
+
+    // The old crane, swinging casks over the boats.
+    let crane = k.put(shift(5.95, 0.0, -2.15))
+    k.crane_tower(4.3, 7.4)
+    k.at = crane
+
+    // The mole and its light.
+    let light_ = k.put(shift(-9.95, 0.0, 9.85))
+    k.lighthouse(8.4, 1.25, 0.94, CORAL, IVORY)
+    k.at = light_
+    let d = dice(12)
+    k.dye = 0
+    k.look = ROCK
+    for i in 0..15 { k.stone(MOLE + 0.25 + d.span(0.0, 0.5), TIDE - 0.1, mix(5.6, 11.7, f(i) / 14.0), d.span(0.28, 0.62), d.seed()) }
+
+    // Boats in the basin, and steps down to them.
+    let st = k.put(shift(SLIP_X, TIDE + 0.02, 0.0).then(turn_y(PI * 0.5)))
+    k.steps(-2.5, -1.0, -TIDE, 0.0, 0.30, 4)
+    k.at = st
+    let b1 = k.put(shift(10.0, TIDE + 0.10, -1.85).then(turn_y(1.35)))
+    k.rowboat(3.5, 1.5, CORAL)
+    k.at = b1
+    k.bollard(9.0, 0.05, -3.95)
+    k.hawser(v3(9.0, 0.45, -3.95), v3(8.45, TIDE + 0.70, -2.05), 0.22, 0.028)
+    for x in [6.7f32, 1.6, -3.4] { k.bollard(x, 0.05, 2.45) }
+    k.hawser(v3(6.7, 0.45, 2.45), v3(9.9, 1.35, 4.55), 0.30, 0.045)
+    k.hawser(v3(1.6, 0.45, 2.45), v3(5.2, 1.9, 3.95), 0.30, 0.045)
+
+    // Goods on the quay.
+    k.crate(0.3, 0.0, -0.9, 1.0, 0.95, 0.2)
+    k.crate(-0.1, 0.0, 0.25, 0.9, 0.85, -0.25)
+    k.crate(0.15, 0.95, -0.7, 0.8, 0.75, 0.5)
+    k.barrel(1.75, 0.0, -1.0, 1.05)
+    k.barrel(1.35, 0.0, -0.2, 1.05)
+    k.barrel(2.15, 0.0, -0.35, 1.05)
+    k.sack(0.9, 0.0, -1.85, 1.0, 1.4, SAND)
+    k.sack(1.65, 0.0, -1.95, 1.0, 0.2, IVORY)
+    k.coil(-1.9, 0.0, -0.6, 0.38, 4)
+    k.coil(7.0, 0.0, -4.4, 0.34, 3)
+    k.crate(-5.4, 0.0, -1.5, 1.0, 0.9, 0.3)
+    k.barrel(-6.2, 0.0, -0.4, 1.05)
+    k.barrel(-6.9, 0.0, -1.2, 1.05)
+    k.sleeping_cat(-5.4, 0.92, -1.5, 1.0, 0.6)
+    let nets = k.put(shift(-9.6, 0.0, -1.5).then(turn_y(0.75)))
+    k.net_rack(3.4, 1.75, 8)
+    k.at = nets
+    let anch = k.put(shift(-3.3, 0.0, -1.3).then(turn_y(0.70)))
+    k.anchor(0.95)
+    k.at = anch
+
+    // The fish stall.
+    let fs = k.put(shift(1.4, 0.0, -4.75).then(turn_y(0.22)))
+    k.stall(2.7, CORAL, IVORY)
+    for i in 0..3 { k.fish_basket(-0.85 + 0.85 * f(i), 0.86, 0.06, 0.36, 60 + i.to_u32()) }
+    k.fish_basket(-0.95, 0.0, 1.05, 0.36, 64)
+    k.at = fs
+
+    // The tavern garden under the pine.
+    k.umbrella_pine(9.6, 0.0, -10.3, 6.4, 2.6, 21)
+    k.look = COBBLES
+    for q in [(8.75f32, -7.5f32, CORAL), (10.5, -5.3, LEMON), (11.0, -8.0, CORAL)] {
+        k.tavern_table(q.0, q.1, q.2)
+        for i in 0..3 { let a = f(i) * TAU / 3.0 + q.0; k.stool(q.0 + cos(a) * 0.98, 0.0, q.1 + sin(a) * 0.98, 0.46, if i % 2 == 0 { PETROL } else { CORAL }) }
+    }
+    k.parapet(7.0, 11.5, 0.0, -11.75, 0.85)
+    for x in [6.75f32, 11.65] { k.look = CARVED; k.dye = 0; k.block(x, 0.0, -11.75, 0.55, 1.0, 0.55); k.urn(x, 1.0, -11.75, 0.8, CORAL) }
+    k.festoon(v3(6.95, 3.6, -8.6), v3(9.7, 3.5, -10.2), 0.35)
+    k.festoon(v3(9.7, 3.5, -10.2), v3(11.4, 3.0, -4.15), 0.55)
+    k.festoon(v3(6.95, 3.3, -7.6), v3(11.4, 3.0, -4.15), 0.60)
+    k.lamp_post(11.4, 0.0, -4.15, 2.9, 2.6, 2.2)
+    k.lamp_post(-1.7, 0.0, -5.4, 2.9, 0.4, 1.4)
+    k.lamp_post(-7.6, 0.0, -5.4, 2.9, 0.4, 1.4)
+    k.lamp_post(-9.4, 0.0, 4.3, 2.9, 0.9, 1.4)
+    let bench = k.put(shift(-9.6, 0.0, -6.5))
+    k.look = CARVED
+    k.bench(1.8)
+    k.at = bench
+
+    // Life about the water.
+    k.ripples(7.8, TIDE, 10.4, 3.6, 1.2, 24)
+    k.ripples(-2.4, TIDE, 10.4, 4.6, 1.2, 24)
+    k.ripples(10.0, TIDE, -0.4, 1.6, 2.6, 14)
+    for q in [(9.0f32, 0.71f32, -3.95f32, 0.6f32), (1.6, 0.71, 2.45, 1.2), (0.15, 1.70, -0.7, 0.4), (-4.4, 0.0, -4.0, 0.8), (-3.7, 0.0, -4.5, 2.4), (7.15, 0.05, 0.4, 1.3)] { k.standing_gull(q.0, q.1, q.2, 1.55, q.3) }
+
+    let looks = all_looks()
+    repaint(mut looks, WATER, v3(0.15, 0.55, 0.44))
+    repaint(mut looks, STONE, v3(0.90, 0.85, 0.75))
+    repaint(mut looks, KERB, v3(0.93, 0.89, 0.80))
+    repaint(mut looks, COBBLES, v3(0.90, 0.83, 0.70))
+    looks[COBBLES.to_u64()] = Look { pale: 0.90, bevel: 0.05, rough: 0.08, ..looks[COBBLES.to_u64()] }
+    repaint(mut looks, CARVED, v3(0.96, 0.92, 0.84))
+    repaint(mut looks, SLATES, v3(0.27, 0.44, 0.52))
+    repaint(mut looks, SPIRE, v3(0.27, 0.44, 0.52))
+    looks[SAIL.to_u64()] = Look { thin: 1.0, ..looks[SAIL.to_u64()] }
+    let paints = dyes()
+    paints[TEAL.to_u64()] = v3(0.16, 0.45, 0.46)
+    paints[LEMON.to_u64()] = v3(0.99, 0.82, 0.45)
+    paints[SURF.to_u64()] = v3(0.70, 0.88, 0.76)
+    paints[CORAL.to_u64()] = v3(0.94, 0.40, 0.29)
+    paints[SALMON.to_u64()] = v3(0.97, 0.70, 0.58)
+    let day = Daylight { lamps: k.lamps.clone() }
+    let moves: Vec<Moving> = [
+        Moving { name: "sails", frames: 12, hold: 3, at: v3(1.0, TIDE, 6.35) }
+        Moving { name: "crane", frames: 40, hold: 2, at: v3(10.4, TIDE, -2.0) }
+        Moving { name: "light", frames: 6, hold: 3, at: v3(-9.95, 0.0, 9.85) }
+        Moving { name: "dolphins", frames: 60, at: v3(5.4, TIDE, 10.6), ppm: 110.0 }
+        Moving { name: "jellyfish", frames: 16, hold: 3, at: v3(3.0, TIDE, 12.1) }
+        Moving { name: "more jellyfish", frames: 16, hold: 3, at: v3(12.1, TIDE, 3.0) }
+        Moving { name: "boat", frames: 24, hold: 3, at: v3(10.2, TIDE, 0.95), ppm: 136.0 }
+        Moving { name: "capstan", frames: 48, hold: 2, at: v3(5.65, 2.9, 6.35), ppm: 136.0 }
+    ]
+    let tint = Tint { shade: v3(0.36, 0.30, 0.11), deep: v3(0.46, 0.42, 0.20) }
+    Room { kit: k, looks, paints, day, hand: Hand { cross: 9 }, tint, left: 18.6, right: 18.6, top: 20.2, bottom: 16.2, moves }
+}
+
+/// The two faces of the sea, as seen from their own fronts: local x along them, local z out of them.
+fn sea_front(right: bool) -> Xf { if right { shift(12.0, 0.0, 0.0).then(turn_y(PI * 0.5)) } else { shift(0.0, 0.0, 12.0) } }
+
+/// One dolphin's leap, `u` of the way from sea to sea.
+fn Kit.leap_out(mut k: Kit, at: Xf, s: f32, u: f32) {
+    if u < 0.0 || u > 1.0 { return }
+    let back = k.put(at)
+    let a = 2.15 - 4.3 * u
+    let arc = k.put(shift(0.0, -0.30 * s, 0.0).then(turn_z(a)).then(shift(0.0, 0.10 * s, 0.0)))
+    k.dolphin(s, DUSK)
+    k.at = arc
+    // Water flies where it leaves the sea, and again where it goes back.
+    for q in 0..2 {
+        let from: f32 = if q == 0 { 0.10 } else { 0.70 }
+        let v = (u - from) / 0.28
+        if v < 0.0 || v > 1.0 { continue }
+        let x = s * if q == 0 { -0.95 } else { 0.95 }
+        for i in 0..12 {
+            let g = f(i) * 2.4
+            let r = s * (0.10 + 0.036 * f(i % 7)) * (0.5 + 0.9 * v)
+            let up = s * (0.62 + 0.10 * f(i % 4)) * 4.0 * v * (1.0 - v)
+            let p = v3(x + cos(g) * r, up + 0.02, sin(g) * r)
+            k.mark([p, p.add(v3(cos(g) * 0.05, if v < 0.5 { 0.13 } else { -0.12 }, sin(g) * 0.05))], 2.4 * (1.0 - 0.5 * v), 1)
+        }
+        for m in 0..2 { let r = s * (0.22 + 0.45 * v + 0.16 * f(m)); k.faint_mark([v3(x + cos(f(j) / 12.0 * TAU) * r, 0.012, sin(f(j) / 12.0 * TAU) * r * 0.8) for j in 0..13], 1.8, if m == 0 { 1 } else { 9 }, 1.0 - 0.8 * v) }
+    }
+    k.at = back
+}
+
+/// Sails, the crane, the light, dolphins, jellyfish and the boat in the basin.
+fn harbor_move(mut k: Kit, i: u64, t: f32, stage: Stage) {
+    let w = sin(t * TAU)
+    let c = cos(t * TAU)
+    if i == 0 {
+        k.at = shift(2.9, TIDE, 6.35).then(turn_y(PI * 0.5))
+        k.ship_sails(-1.0, 0.14, t)
+    } else if i == 1 {
+        k.at = shift(5.95, 0.0, -2.15)
+        k.crane_load(4.3, 7.4, 3.35 - 1.95 * c, 0.16 * w)
+    } else if i == 2 {
+        k.at = shift(-9.95, 0.0, 9.85)
+        k.light_rays(8.4, t)
+    } else if i == 3 {
+        for q in [(5.6f32, 10.45f32, 3.40f32, 1.20f32, 0.02f32), (2.9, 10.75, 3.30, 1.02, 0.12), (8.9, 9.95, 3.50, 0.90, 0.52)] {
+            k.leap_out(shift(q.0, TIDE, q.1).then(turn_y(q.2)), q.3, (t - q.4) / 0.40)
+        }
+    } else if i == 4 || i == 5 {
+        let all: [(f32, f32, f32, u32); 3] = if i == 4 { [(0.55, 1.35, 1.05, PINK), (1.45, 1.80, 0.78, WISTERIA), (8.6, 1.10, 0.90, PINK)] } else { [(-7.0, 1.3, 1.05, PINK), (-6.0, 1.75, 0.75, WISTERIA), (2.3, 1.2, 0.8, PINK)] }
+        for q in all { k.at = sea_front(i == 5).then(shift(q.0, TIDE - q.1, 0.08)); k.jelly(q.2, q.3, (q.1 * 10.0).to_u32(), t) }
+    } else if i == 6 {
+        // A fisherman in his boat, rocking.
+        k.at = shift(10.15, TIDE + 0.10 + 0.02 * c, 1.15).then(turn_y(PI + 0.12 + 0.03 * w)).then(turn_z(0.035 * c))
+        k.rowboat(3.1, 1.35, YELLOW)
+        let a = boat_at(0.40, 0.80, 1.0, 3.1, 1.35)
+        k.somebody(stage, 0, Doing { act: .Fish, high: 0.34, far: 0.02, gait: 0.0 }, t, shift(0.0, a.y - 0.32, a.z).then(turn_y(PI)))
+    } else {
+        // Two sailors walk the capstan round, six double steps to the turn.
+        k.at = shift(2.9, TIDE, 6.35).then(turn_y(PI * 0.5)).then(capstan_at()).then(turn_y(t * TAU))
+        k.capstan()
+        let u = t * 6.0
+        for q in 0..2 {
+            // Their hands lie on the bar ahead of them.
+            k.somebody(stage, 1 + q.to_u32(), Doing { act: .Stroll, gait: 0.89, hold: .Push }, u - std.f32.floor(u), turn_y(PI * f(q) - 0.36).then(shift(0.0, 0.0, 0.98)).then(turn_y(PI * 0.5)))
+        }
+    }
+}

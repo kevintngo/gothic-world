@@ -1,0 +1,276 @@
+/// The library: two walls of a great reading room, a painted window that throws its colors over the floor,
+/// galleries of books, and a golden orrery turning in the middle.
+namespace city
+
+const WALL: f32 = 8.2
+const GALLERY: f32 = 3.8
+
+/// Moldings round an opening, on the inner face of the wall.
+fn Kit.frame_of(mut k: Kit, x: f32, y: f32, half: f32, tall: f32, sharp: f32, z: f32) {
+    let back = k.put(shift(0.0, 0.0, z))
+    k.look = CARVED
+    k.roll(opening(x, y, half + 0.12, tall, sharp, 10), 0.0, 0.09, false)
+    k.roll(opening(x, y, half + 0.30, tall, sharp, 10), 0.0, 0.06, false)
+    k.bar([v2(x + q.x, y + tall + q.y) for q in arch(half + 0.48, sharp, 10)], 0.0, 0.15, 0.18, false)
+    k.bar([v2(x + half + 0.55, y - 0.08), v2(x - half - 0.55, y - 0.08)], -0.05, 0.18, 0.32, false)
+    k.at = back
+}
+
+/// The left wall. Local x runs toward the back corner, z into the room, outer face at z = 0.
+fn Kit.window_wall(mut k: Kit) {
+    let inner: f32 = 0.7
+    let gx: f32 = -1.5
+    let gy: f32 = 1.1
+    // Middle, sill, half width and height of the smaller windows.
+    let small: Vec<(f32, f32, f32, f32)> = [(gx - 4.15, 1.5, 0.72, 3.4), (gx + 4.15, 1.5, 0.72, 3.4), (6.6, 4.5, 0.62, 1.5), (9.4, 4.5, 0.62, 1.5)]
+    let holes: Vec<Vec<V2>> = [opening(gx, gy, 2.2, 3.0, 1.75, 12)]
+    for q in small { holes.push(opening(q.0, q.1, q.2, q.3, 2.0, 8)) }
+    k.look = STONE
+    k.plate([v2(-12.0, 0.0), v2(12.0, 0.0), v2(12.0, WALL), v2(-12.0, WALL)], holes, 0.0, inner)
+    // The great window: four lights under two arches, a small eye in each, and the sun above.
+    k.frame_of(gx, gy, 2.2, 3.0, 1.75, inner)
+    k.look = CARVED
+    let z: f32 = 0.34
+    k.bar(opening(gx, gy, 2.2, 3.0, 1.75, 12), z, 0.16, 0.30, false)
+    for i in 1..4 { let x = gx - 2.2 + 1.1 * f(i); k.bar([v2(x, gy), v2(x, gy + if i == 2 { 2.75 } else { 2.35 })], z, if i == 2 { 0.13 } else { 0.08 }, 0.24, false) }
+    for i in 0..4 { let x = gx - 1.65 + 1.1 * f(i); k.bar([v2(x + q.x, gy + 2.35 + q.y) for q in arch(0.55, 1.6, 6)], z, 0.08, 0.20, false) }
+    for i in 0..2 {
+        let x = gx - 1.1 + 2.2 * f(i)
+        k.bar([v2(x + q.x, gy + 2.75 + q.y) for q in arch(1.1, 1.65, 8)], z, 0.11, 0.24, false)
+        k.bar(ring2(x, gy + 3.62, 0.44, 22), z, 0.07, 0.20, true)
+    }
+    k.bar(ring2(gx, gy + 4.86, 1.08, 40), z, 0.12, 0.26, true)
+    k.tree_window(gx, gy, 0.24)
+    for i in 0..small.len() {
+        let q = small[i]
+        k.frame_of(q.0, q.1, q.2, q.3, 2.0, inner)
+        k.look = CARVED
+        k.tracery(q.0, q.1, q.2, q.3, 2.0, 2, z)
+        k.roundel_window(q.0, q.1, q.2, q.3, 2, 0.24, i.to_u32())
+    }
+    // Shafts from floor to wall top between the windows, with candles on them.
+    let back = k.put(shift(0.0, 0.0, inner))
+    for x in [-6.85f32, -4.45, 1.45, 3.95, 7.98, 10.85, -11.7] {
+        k.look = CARVED
+        k.box(x - 0.28, 0.0, -0.02, x + 0.28, 0.36, 0.34)
+        for s in 0..3 {
+            let sx = (f(s) - 1.0) * 0.15
+            let sz: f32 = if s == 1 { 0.19 } else { 0.09 }
+            k.turned(x + sx, 0.36, sz, [v2(0.12, 0.0), v2(0.12, 0.08), v2(0.075, 0.15), v2(0.075, WALL - 1.36), v2(0.10, WALL - 1.32), v2(0.08, WALL - 1.26), v2(0.16, WALL - 1.0), v2(0.16, WALL - 0.94)], 10)
+        }
+        k.box(x - 0.34, WALL - 0.58, -0.02, x + 0.34, WALL - 0.44, 0.40)
+        if x > -7.0 && x < 7.0 { k.sconce(x, 3.3, 0.27, 2.4) }
+    }
+    k.look = CARVED
+    k.box(-12.0, WALL - 0.44, -0.02, 12.0, WALL - 0.28, 0.20)
+    k.at = back
+    k.box(-12.06, WALL, -0.08, 12.0, WALL + 0.16, inner + 0.12)
+    k.cresting(-11.8, 11.2, WALL + 0.16, inner * 0.5, 0.62)
+}
+
+/// The back wall: two floors of books with a gallery between them. Local z = 0 is its inner face.
+fn Kit.book_wall(mut k: Kit) {
+    let green: [u32; 4] = [SAGE, GREEN, GREEN, DEEP_GREEN]
+    for i in 0..6 {
+        let x = -7.95 + 3.30 * f(i)
+        k.bookcase(x, x + 3.16, 0.0, 3.28, 5, 0.55)
+        k.bookcase(x, x + 3.16, GALLERY, 7.15, 5, 0.50)
+    }
+    k.look = WOOD
+    k.box(-8.45, GALLERY - 0.26, 0.0, 12.0, GALLERY, 1.95)
+    k.look = GOLD
+    k.box(-8.47, GALLERY - 0.20, 1.95, 12.0, GALLERY - 0.12, 1.98)
+    k.gallery_rail(-8.35, -3.04, GALLERY, 1.86, 1.0)
+    k.gallery_rail(-1.36, 11.9, GALLERY, 1.86, 1.0)
+    let end = k.put(shift(-8.36, 0.0, 0.0).then(turn_y(-PI * 0.5)))
+    k.gallery_rail(0.02, 1.84, GALLERY, 0.0, 1.0)
+    k.at = end
+    for i in 0..7 {
+        let x = -8.02 + 3.30 * f(i)
+        k.look = IRON
+        k.turned(x, 0.0, 1.78, [v2(0.15, 0.0), v2(0.15, 0.10), v2(0.08, 0.22), v2(0.06, 1.2), v2(0.09, 1.25), v2(0.055, 1.32), v2(0.055, GALLERY - 0.72)], 10)
+        k.look = GOLD
+        k.turned(x, GALLERY - 0.74, 1.78, [v2(0.06, 0.0), v2(0.09, 0.05), v2(0.07, 0.11), v2(0.15, 0.34), v2(0.15, 0.48)], 10)
+        k.look = IRON
+        if i < 6 {
+            let c = x + 1.65
+            k.bar([v2(c + q.x, GALLERY - 0.95 + q.y * 0.36) for q in arch(1.57, 1.25, 8)], 1.72, 0.06, 0.08, false)
+            let b = k.put(shift(c, GALLERY - 0.30, 1.0))
+            k.lantern(0.85, 1.5)
+            k.at = b
+        }
+    }
+    k.look = GOLD
+    k.rod(v3(-7.9, 2.86, 0.74), v3(11.8, 2.86, 0.74), 0.028, 6)
+    let l = k.put(shift(0.0, 0.0, 0.70))
+    k.ladder(4.3, 0.0, 2.84, 0.85)
+    k.at = l
+    let u = k.put(shift(0.0, 0.0, 0.62))
+    k.ladder(8.6, GALLERY, 6.5, 0.75)
+    k.at = u
+    // Things kept on top of the shelves, and green trailing from the gallery.
+    k.globe(-6.4, 7.34, 0.32, 0.30, 0.62)
+    k.fern(-3.0, 7.34, 0.34, 0.85, TEAL)
+    k.book_pile(0.3, 7.34, 0.32, 4, 1.1)
+    k.globe(3.6, 7.34, 0.32, 0.30, 0.62)
+    k.fern(6.9, 7.34, 0.34, 0.85, CRIMSON)
+    k.book_pile(10.2, 7.34, 0.32, 5, 1.1)
+    for x in [-6.3f32, -5.8, 1.7, 2.2, 6.8, 10.6, 11.1] {
+        let b = k.put(shift(x, GALLERY + 0.02, 2.0))
+        k.trailer(k.dice.span(0.9, 1.9), green, WHITE, 0.16)
+        k.at = b
+    }
+}
+
+pub fn library() -> Room {
+    let k = Kit.new(23)
+    k.island(CREAM, 51, [])
+    k.look = TILES
+    k.ground(-12.0, -12.0, 12.0, 12.0, 0.0)
+
+    let left = k.put(turn_y(PI * 0.5).then(shift(0.0, 0.0, -12.0)))
+    k.window_wall()
+    let face = k.put(shift(0.0, 0.0, 0.7))
+    k.star_clock(-9.3, 5.7, 1.35)
+    k.bookcase(-11.3, -7.4, 0.0, 3.3, 5, 0.55)
+    k.bookcase(4.6, 7.4, 0.0, 3.3, 5, 0.55)
+    k.at = face
+    k.at = left
+
+    k.look = STONE
+    k.box(-12.0, 0.0, -12.0, 12.0, WALL, -11.4)
+    k.look = CARVED
+    k.box(-11.4, WALL, -12.08, 12.06, WALL + 0.16, -11.28)
+    k.cresting(-11.0, 11.8, WALL + 0.16, -11.7, 0.62)
+    let back = k.put(shift(0.0, 0.0, -11.4))
+    k.book_wall()
+    k.at = back
+    k.winding_stair(-2.2, -8.08, 0.0, GALLERY, 1.42, 0.0, PI * 1.5, 17)
+    k.orange_tree(-9.9, -9.9, 4.3, 1.25, COBALT)
+
+    k.sunbeams(90)
+
+    // The orrery on its carpet.
+    k.carpet(1.2, 0.012, 1.0, 4.7)
+    k.orrery(1.2, 0.0, 1.0)
+
+    // Tables with what the readers left on them.
+    let t1 = k.put(shift(-5.6, 0.0, 8.6))
+    k.table(5.4, 1.7)
+    k.spread(5.4, 1.7, 3)
+    for i in 0..3 {
+        let c = k.put(shift(-1.7 + 1.7 * f(i), 0.0, -1.15).then(turn_y(k.dice.sway(0.25))))
+        k.chair(CRIMSON)
+        k.at = c
+    }
+    for i in 0..2 {
+        let c = k.put(shift(-0.9 + 1.9 * f(i), 0.0, 1.25).then(turn_y(PI + k.dice.sway(0.35))))
+        k.chair(CRIMSON)
+        k.at = c
+    }
+    k.at = t1
+    let t2 = k.put(shift(9.2, 0.0, -3.4).then(turn_y(PI * 0.5)))
+    k.table(5.4, 1.7)
+    k.spread(5.4, 1.7, 8)
+    for i in 0..3 {
+        let c = k.put(shift(-1.7 + 1.7 * f(i), 0.0, -1.15).then(turn_y(k.dice.sway(0.25))))
+        k.chair(CRIMSON)
+        k.at = c
+    }
+    k.at = t2
+
+    // A corner to read in.
+    k.carpet_small(6.6, 0.012, 8.2, 2.7)
+    for i in 0..2 {
+        let s = k.put(shift(if i == 0 { 5.0 } else { 7.9 }, 0.0, if i == 0 { 7.5 } else { 6.9 }).then(turn_y(if i == 0 { 1.15 } else { -0.55 })))
+        k.armchair(if i == 0 { EMERALD } else { CRIMSON })
+        k.at = s
+    }
+    k.standing_lamp(6.35, 0.0, 6.1, 2.55, ROSE, CREAM, 3.4)
+    k.round_table(6.75, 0.0, 8.5, 0.55, 0.62)
+    k.book_pile(6.58, 0.62, 8.38, 3, 0.85)
+    let open_ = k.put(shift(6.95, 0.624, 8.62).then(turn_y(0.7)))
+    k.open_book(0.85, 0.08, NAVY)
+    k.at = open_
+    k.sleeping_cat(8.9, 0.0, 9.6, 1.6, 0.62)
+    k.book_pile(4.3, 0.0, 9.3, 5, 1.2)
+    k.globe(10.2, 0.0, 2.7, 0.72, 1.55)
+    let star = k.put(shift(-9.5, 0.0, 6.5).then(turn_y(-1.9)))
+    k.telescope(1.25)
+    k.at = star
+    k.fern(-10.5, 0.0, 10.9, 1.2, COBALT)
+
+    let looks = all_looks()
+    // Midnight blue, walnut and gold.
+    looks[TILES.to_u64()] = Look { pair: DUSK, ink: 8, ..looks[TILES.to_u64()] }
+    let day = Daylight { lamps: k.lamps.clone(), skylight: v3(0.68, 0.74, 0.96) }
+    let moves: Vec<Moving> = [
+        Moving { name: "orrery", frames: 96, hold: 2, at: v3(1.2, 0.0, 1.0) },
+        Moving { name: "star clock", frames: 48, hold: 2, at: v3(-11.2, 0.0, 9.3), ppm: 136.0 },
+    ]
+    Room { kit: k, looks, paints: dyes(), day, hand: Hand { pitch: 0.84, lines: 0.76, cross: 8 }, tint: Tint { lamp: 1.0 }, left: 18.6, right: 18.6, top: 18.6, bottom: 13.0, moves }
+}
+
+/// The planets of the orrery and the hands of the star clock.
+pub fn library_move(mut k: Kit, i: u64, t: f32) {
+    if i == 0 { k.orrery_worlds(1.2, 0.0, 1.0, t) } else {
+        let left = k.put(turn_y(PI * 0.5).then(shift(0.0, 0.0, -11.3)))
+        k.star_hands(-9.3, 5.7, 1.35, t)
+        k.at = left
+    }
+}
+
+/// Sunlight drawn as thin dry lines from the great window down to the floor.
+fn Kit.sunbeams(mut k: Kit, n: u64) {
+    let d = dice(88)
+    let down = v3(0.5216, -0.5617, -0.6420)
+    for i in 0..n {
+        // Where the ray meets the glass, in the window's own terms: across from its middle, up from its sill.
+        let x = d.sway(2.0)
+        let y = d.span(0.3, 6.0)
+        let across = abs(x + 0.55)
+        if across > 2.1 || (y > 3.0 && across > 2.1 * sqrt(max(1.0 - (y - 3.0) * (y - 3.0) / 10.0, 0.0))) { continue }
+        let p = v3(-11.72, 1.1 + y, 1.5 - x)
+        let long = p.y / 0.5617
+        // Rays start inside the room and break off here and there.
+        let at = d.span(0.10, 0.5)
+        let ink = d.pick([3, 3, 14, 14, 13, 1])
+        while at < 0.98 {
+            let to = min(at + d.span(0.06, 0.30), 0.99)
+            k.faint_mark([p.go(down, long * at), p.go(down, long * mix(at, to, 0.5)), p.go(down, long * to)], 1.5, ink, d.span(0.25, 0.5))
+            at = to + d.span(0.04, 0.25)
+        }
+    }
+}
+
+/// Papers, open books, piles and lamps scattered over a table top.
+fn Kit.spread(mut k: Kit, long: f32, wide: f32, seed: u32) {
+    let y: f32 = 0.92
+    let d = dice(seed)
+    let a = long * 0.5
+    k.reading_lamp(-a * 0.52, y, -0.22, 1.1)
+    k.reading_lamp(a * 0.52, y, -0.22, 1.1)
+    for i in 0..3 {
+        let back = k.put(shift(mix(-a * 0.70, a * 0.70, f(i) / 2.0) + d.sway(0.2), y + 0.004, 0.32 + d.sway(0.10)).then(turn_y(d.sway(0.3))))
+        k.open_book(1.0, 0.06, [CRIMSON, NAVY, EMERALD][i])
+        k.at = back
+    }
+    k.book_pile(-a * 0.10, y, -0.42, 4, 0.95)
+    k.book_pile(a * 0.84, y, -0.30, 3, 0.95)
+    k.book_pile(-a * 0.86, y, -0.36, 5, 0.95)
+    k.candle(a * 0.14, y, -0.10, 0.045, 0.30, 0.7)
+    k.candle(a * 0.20, y, -0.24, 0.045, 0.20, 0.0)
+    // Loose sheets.
+    let look = k.look
+    k.look = PAGE
+    for i in 0..5 {
+        let x = d.span(-a * 0.9, a * 0.9)
+        let z = d.span(-0.1, wide * 0.42)
+        let t = d.sway(0.8)
+        let u = v3(cos(t) * 0.15, 0.0, sin(t) * 0.15)
+        let v = v3(-u.z * 1.35, 0.0, u.x * 1.35)
+        let c = v3(x, y + 0.003 + 0.002 * f(i), z)
+        k.flat([c.sub(u).add(v), c.add(u).add(v), c.add(u).sub(v), c.sub(u).sub(v)])
+    }
+    k.look = look
+}

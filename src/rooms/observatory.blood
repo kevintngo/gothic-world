@@ -1,0 +1,1051 @@
+/// The observatory: a great telescope on a star map of marble, under a copper dome cut open like a shell,
+/// and below the floor the clockwork that turns it.
+namespace city
+
+/// The middle of the round tower, on the floor; the platform and the star map lie round it too.
+const TOWER_HUB: V3 = V3 { x: -1.3, y: 0.0, z: -1.3 }
+/// The tower has flat bays like the end of a cathedral: so many would make the full round.
+const TOWER_SIDES: f32 = 22.0
+/// From the middle to the inside of the wall, and from the floor to the foot of the dome.
+const TOWER_R: f32 = 8.8
+const TOWER_EAVES: f32 = 6.2
+/// How high the dome rises above the wall, inside.
+const DOME_CROWN: f32 = 9.6
+/// How thick its shell is.
+const DOME_THICK: f32 = 0.55
+/// The cut that opens it: how far behind the middle it starts, and how far in front it ends at the top.
+const DOME_CUT_FOOT: f32 = -2.5
+const DOME_CUT_HEAD: f32 = 0.9
+const TO_THE_EYE: V3 = V3 { x: 0.70711, y: 0.0, z: 0.70711 }
+
+/// Directions round the tower are counted from the far side, to the right.
+fn round_hub(a: f32) -> V3 { RIGHT.mul(sin(a)).go(TO_THE_EYE, -cos(a)) }
+/// Which bay a direction falls in, as the direction of its middle.
+fn tower_bay_way(a: f32) -> f32 { let each = TAU / TOWER_SIDES; std.f32.floor(a / each + 0.5) * each }
+/// A placement on the inside of the wall: local z points at the middle of the tower, x to the right.
+fn against_tower_wall(a: f32) -> Xf { shift(TOWER_HUB.x, TOWER_HUB.y, TOWER_HUB.z).then(turn_y(PI * 0.25 - a)).then(shift(0.0, 0.0, -TOWER_R)) }
+
+/// A point on the bays of the tower: `r` out from the middle, `y` up.
+fn on_tower_bay(a: f32, r: f32, y: f32) -> V3 { TOWER_HUB.go(round_hub(a), r / cos(a - tower_bay_way(a))).add(v3(0.0, y, 0.0)) }
+
+/// A curved slab along the bays from direction `a` to `b`, between `r0` and `r1` out from the middle.
+fn Kit.tower_bay_slab(mut k: Kit, a: f32, b: f32, r0: f32, r1: f32, y0: f32, y1: f32) {
+    let each = TAU / TOWER_SIDES
+    let ways: Vec<f32> = [a]
+    let next = (std.f32.floor(a / each + 0.5) + 0.5) * each
+    while next < b - 0.002 { if next > a + 0.002 { ways.push(next) }; next += each }
+    ways.push(b)
+    let _ = k.fresh()
+    for i in 0..ways.len() - 1 {
+        k.flat3(on_tower_bay(ways[i], r0, y1), on_tower_bay(ways[i + 1], r0, y1), on_tower_bay(ways[i + 1], r1, y1))
+        k.flat3(on_tower_bay(ways[i], r0, y1), on_tower_bay(ways[i + 1], r1, y1), on_tower_bay(ways[i], r1, y1))
+    }
+    for i in 0..ways.len() - 1 { k.flat([on_tower_bay(ways[i], r0, y0), on_tower_bay(ways[i + 1], r0, y0), on_tower_bay(ways[i + 1], r0, y1), on_tower_bay(ways[i], r0, y1)]) }
+    for w in [a, b] { k.flat([on_tower_bay(w, r0, y0), on_tower_bay(w, r1, y0), on_tower_bay(w, r1, y1), on_tower_bay(w, r0, y1)]) }
+}
+
+/// A point on the dome in direction `a`, `up` from 0 at its foot to 1 at the top, `out` further out than the inside.
+fn star_dome_at(a: f32, up: f32, out: f32) -> V3 {
+    let r = (TOWER_R + out) * cos(up * PI * 0.5) / cos(a - tower_bay_way(a))
+    TOWER_HUB.go(round_hub(a), r).add(v3(0.0, TOWER_EAVES + (DOME_CROWN + out) * sin(up * PI * 0.5), 0.0))
+}
+/// How far in front of the cut a point lies; behind it, where the dome is whole, this is below zero.
+fn past_dome_cut(p: V3) -> f32 { p.sub(TOWER_HUB).dot(TO_THE_EYE) - mix(DOME_CUT_FOOT, DOME_CUT_HEAD, (p.y - TOWER_EAVES) / DOME_CROWN) }
+
+/// A corner of one of the dome's faces: where it is, which way it faces, and its grain.
+@derive(Copy)
+struct DomeDot { p: V3, n: V3, u: V2 }
+
+/// What is left of a face behind the cut.
+fn behind_dome_cut(face: [DomeDot]) -> Vec<DomeDot> {
+    let out: Vec<DomeDot> = []
+    for i in 0..face.len() {
+        let a = face[i]
+        let b = face[(i + 1) % face.len()]
+        let da = past_dome_cut(a.p)
+        let db = past_dome_cut(b.p)
+        if da <= 0.0 { out.push(a) }
+        if (da < 0.0 && db > 0.0) || (da > 0.0 && db < 0.0) {
+            let t = da / (da - db)
+            out.push(DomeDot { p: a.p.lerp(b.p, t), n: a.n.lerp(b.n, t).norm(), u: v2(mix(a.u.x, b.u.x, t), mix(a.u.y, b.u.y, t)) })
+        }
+    }
+    out
+}
+
+/// A corner of a plate of the dome: direction `w`, and `t` of the way up from `u0` to `u1`.
+fn dome_dot(w: f32, t: f32, u0: f32, u1: f32, out: f32, lift: f32, face: V3) -> DomeDot {
+    let up = mix(u0, u1, t)
+    let p = star_dome_at(w, up, out + lift * (1.0 - t))
+    let n = face.mul(cos(up * PI * 0.5) / TOWER_R).add(v3(0.0, sin(up * PI * 0.5) / DOME_CROWN, 0.0)).norm()
+    DomeDot { p, n, u: v2(p.dot(v3(face.z, 0.0, -face.x)), up * PI * 0.5 * TOWER_R) }
+}
+
+/// A piece of the dome within one bay, from `a` to `b` round and `u0` to `u1` up, as far as the cut leaves it.
+/// It stands `lift` higher at its lower edge, so that one plate laps over the next.
+fn Kit.dome_piece(mut k: Kit, a: f32, b: f32, u0: f32, u1: f32, rows: u64, out: f32, lift: f32) {
+    let face = round_hub(tower_bay_way((a + b) * 0.5))
+    for j in 0..rows {
+        let t0 = f(j) / f(rows)
+        let t1 = f(j + 1) / f(rows)
+        let left = behind_dome_cut([
+            dome_dot(a, t0, u0, u1, out, lift, face), dome_dot(b, t0, u0, u1, out, lift, face),
+            dome_dot(b, t1, u0, u1, out, lift, face), dome_dot(a, t1, u0, u1, out, lift, face),
+        ])
+        if left.len() < 3 { continue }
+        for i in 1..left.len() - 1 { let p = left[0]; let q = left[i]; let r = left[i + 1]; k.tri(p.p, q.p, r.p, p.n, q.n, r.n, p.u, q.u, r.u) }
+    }
+}
+
+/// The curve where the cut meets one skin of the dome, from its right foot over the top to its left foot.
+fn dome_cut_curve(out: f32, n: u64) -> Vec<V3> {
+    let from = TOWER_HUB.go(TO_THE_EYE, DOME_CUT_FOOT).add(v3(0.0, TOWER_EAVES, 0.0))
+    let rise = dome_cut_rise()
+    let path: Vec<V3> = []
+    for i in 0..n + 1 {
+        let t = f(i) / f(n) * PI
+        let d = RIGHT.mul(cos(t)).go(rise, sin(t))
+        let lo: f32 = 0.0
+        let hi: f32 = 20.0
+        for j in 0..24 {
+            let m = (lo + hi) * 0.5
+            let p = from.go(d, m).sub(TOWER_HUB)
+            let a = std.f32.atan2(p.dot(RIGHT), -p.dot(TO_THE_EYE))
+            let r = sqrt(p.x * p.x + p.z * p.z) * cos(a - tower_bay_way(a)) / (TOWER_R + out)
+            let y = (p.y - TOWER_EAVES) / (DOME_CROWN + out)
+            if r * r + y * y < 1.0 { lo = m } else { hi = m }
+        }
+        path.push(from.go(d, lo))
+    }
+    path
+}
+/// Which way the cut leans up over the room.
+fn dome_cut_rise() -> V3 { TO_THE_EYE.mul(DOME_CUT_HEAD - DOME_CUT_FOOT).add(v3(0.0, DOME_CROWN, 0.0)).norm() }
+
+/// A placement on the inside of the dome: local z points into the room, y up along the curve.
+fn on_vault(a: f32, up: f32) -> Xf {
+    let p = star_dome_at(a, up, -0.02)
+    let y = star_dome_at(a, up + 0.01, -0.02).sub(p).norm()
+    let face = round_hub(tower_bay_way(a))
+    let x = v3(-face.z, 0.0, face.x)
+    Xf { x, y, z: x.cross(y), o: p }
+}
+
+/// The copper dome, blue inside, with the thick edge where it is cut open.
+fn Kit.star_dome(mut k: Kit) {
+    let each = TAU / TOWER_SIDES
+    k.dye = 0
+    for i in 0..22 {
+        let mid = (f(i) - 10.0) * each
+        let a = mid - each * 0.5
+        k.look = LINING
+        let _ = k.fresh()
+        k.dome_piece(a, a + each, 0.0, 1.0, 40, 0.0, 0.0)
+        // Copper sheets, lapped like scales, the joints of one row over the middles of the next.
+        k.look = NEW_COPPER_SHEETS
+        // In front of the top only a narrow strip is left, too small for plates.
+        if abs(mid) > 1.7 { let _ = k.fresh(); k.dome_piece(a, a + each, 0.0, 1.0, 40, DOME_THICK + 0.02, 0.0); continue }
+        let rows: u64 = 15
+        for j in 0..rows {
+            let u0 = f(j) / f(rows)
+            let u1 = f(j + 1) / f(rows)
+            let joints: Vec<f32> = [0.0, 1.0]
+            if u0 < 0.72 { if j % 2 == 0 { joints = [0.0, 0.5, 1.0] } else { joints = [0.0, 0.25, 0.75, 1.0] } }
+            for q in 0..joints.len() - 1 {
+                let _ = k.fresh()
+                k.dome_piece(a + each * joints[q], a + each * joints[q + 1], u0, u1, 4, DOME_THICK, 0.09)
+            }
+        }
+    }
+    // Ribs on every corner: slender gilded ones inside, brass ones outside.
+    for i in 0..22 {
+        let a = (f(i) - 10.5) * each
+        for skin in 0..2 {
+            let out = if skin == 0 { -0.04 } else { DOME_THICK + 0.06 }
+            let path: Vec<V3> = []
+            for j in 0..49 {
+                let p = star_dome_at(a - 0.00001, f(j) / 48.0 * 0.985, out)
+                if past_dome_cut(p) < -0.06 { path.push(p) }
+            }
+            if path.len() < 3 || abs(a) > 1.7 { continue }
+            k.look = if skin == 0 { GILT } else { GOLD }
+            k.tube(path, [if skin == 0 { 0.055 } else { 0.095 }], 8)
+        }
+    }
+    // The edge: a band of copper studded with brass, a roll along each side, and leaf buds on its back.
+    let a = dome_cut_curve(-0.02, 96)
+    let b = dome_cut_curve(DOME_THICK + 0.02, 96)
+    let n = RIGHT.cross(dome_cut_rise())
+    k.look = NEW_COPPER
+    let _ = k.fresh()
+    for i in 0..96 { k.flat3(a[i], b[i], b[i + 1]); k.flat3(a[i], b[i + 1], a[i + 1]) }
+    let round_: Vec<V2> = [v2(-cos(f(i) / 6.0 * PI) * 0.09, sin(f(i) / 6.0 * PI) * 0.10) for i in 0..7]
+    k.look = GOLD
+    k.sweep(a, round_, n, false)
+    k.sweep(b, round_, n, false)
+    for i in 0..47 {
+        let m = a[i * 2 + 1].lerp(b[i * 2 + 1], 0.5)
+        k.ball(m.go(n, 0.01), v3(0.075, 0.075, 0.075), 10)
+    }
+    for i in 0..31 {
+        let p = b[i * 3 + 3]
+        k.bud(p.go(n, -0.05), p.sub(a[i * 3 + 3]).norm(), 0.34)
+    }
+}
+
+/// A figure among the stars: where they stand, about one unit round the middle, and which are joined by lines.
+struct StarFigure { stars: Vec<V2>, links: Vec<(u64, u64)> }
+
+/// The Great Bear, Cassiopeia, Orion, the Swan, the Lion, the Lyre and the Scorpion.
+fn star_figures() -> Vec<StarFigure> {
+    [
+        StarFigure { stars: [v2(-1.0, 0.35), v2(-0.60, 0.42), v2(-0.28, 0.22), v2(0.02, 0.0), v2(0.08, -0.42), v2(0.66, -0.46), v2(0.72, 0.06)], links: [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (6, 3)] },
+        StarFigure { stars: [v2(-0.9, 0.30), v2(-0.45, -0.25), v2(0.0, 0.20), v2(0.42, -0.30), v2(0.90, 0.25)], links: [(0, 1), (1, 2), (2, 3), (3, 4)] },
+        StarFigure { stars: [v2(-0.50, 0.70), v2(0.45, 0.62), v2(-0.16, 0.05), v2(0.0, 0.0), v2(0.17, -0.06), v2(-0.42, -0.78), v2(0.52, -0.70), v2(0.0, 1.0)], links: [(0, 2), (1, 4), (2, 3), (3, 4), (2, 5), (4, 6), (0, 7), (7, 1), (0, 1)] },
+        StarFigure { stars: [v2(0.0, 1.0), v2(0.0, 0.35), v2(0.02, -0.25), v2(0.06, -1.0), v2(-0.55, 0.52), v2(-1.0, 0.80), v2(0.50, 0.18), v2(0.95, -0.05)], links: [(0, 1), (1, 2), (2, 3), (1, 4), (4, 5), (1, 6), (6, 7)] },
+        StarFigure { stars: [v2(-1.0, -0.20), v2(-0.55, -0.45), v2(0.35, -0.40), v2(0.50, 0.10), v2(0.35, 0.45), v2(0.60, 0.80), v2(0.90, 0.72), v2(-0.50, 0.12)], links: [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (3, 7), (7, 0), (7, 1)] },
+        StarFigure { stars: [v2(0.0, 1.0), v2(-0.24, 0.50), v2(0.22, 0.42), v2(0.40, -0.62), v2(-0.10, -0.52)], links: [(0, 1), (0, 2), (1, 2), (2, 3), (3, 4), (4, 1)] },
+        StarFigure { stars: [v2(0.90, 0.90), v2(0.95, 0.50), v2(0.85, 0.10), v2(0.45, 0.35), v2(0.20, 0.10), v2(0.0, -0.25), v2(-0.05, -0.65), v2(-0.35, -0.90), v2(-0.75, -0.85), v2(-0.95, -0.55), v2(-0.75, -0.35)], links: [(0, 3), (1, 3), (2, 3), (3, 4), (4, 5), (5, 6), (6, 7), (7, 8), (8, 9), (9, 10)] },
+    ]
+}
+
+/// Where a point of a figure falls on the vault, as direction and height, when the figure is `s` meters large.
+fn sky_spot(p: V2, a: f32, up: f32, s: f32) -> V2 { v2(a + p.x * s / TOWER_R / cos(up * PI * 0.5), up + p.y * s / 14.6) }
+
+/// The stars of the vault that twinkle: their direction in degrees and how high up they are.
+const TWINKLES: [(f32, f32); 17] = [(-50.0, 0.080), (-38.0, 0.058), (-12.0, 0.052), (-3.6, 0.048), (12.5, 0.105), (32.0, 0.165), (51.5, 0.050), (-61.5, 0.150), (-19.5, 0.080), (-20.5, 0.205), (-3.8, 0.180), (12.6, 0.200), (19.8, 0.052), (28.5, 0.075), (36.2, 0.060), (59.8, 0.105), (-29.2, 0.215)]
+fn twinkle_spot(i: u64) -> V2 { v2(TWINKLES[i].0 * PI / 180.0, TWINKLES[i].1) }
+
+/// One of them: most of the time a small star, then its rays shoot out and die away. They take turns.
+fn Kit.twinkle(mut k: Kit, i: u64, t: f32) {
+    let u = t + f(i) * 0.383
+    u = u - std.f32.floor(u)
+    let flash = step(0.0, 0.22, u) * step(0.62, 0.22, u)
+    let p = twinkle_spot(i)
+    let back = k.put(on_vault(p.x, p.y))
+    k.look = STARLIT
+    k.star_plate(0.0, 0.0, 0.135 + 0.070 * flash, 8, 0.020)
+    if flash > 0.05 { for q in 0..8 {
+        let a = f(q) * PI * 0.25
+        let long = 0.20 + if q % 2 == 0 { 0.36 } else { 0.15 } * flash
+        k.mark([v3(cos(a) * 0.19, sin(a) * 0.19, 0.03), v3(cos(a) * long, sin(a) * long, 0.03)], 2.4, 3)
+    } }
+    k.at = back
+}
+
+/// Gilded stars all over the vault, some joined to figures by gold lines.
+fn Kit.painted_sky(mut k: Kit) {
+    k.look = STARLIT
+    let list = star_figures()
+    // Which figure, its direction in degrees, how high up, and its size in meters.
+    let places_ = [(0u64, -44.0f32, 0.17f32, 1.55f32), (1, -13.0, 0.13, 1.25), (3, -32.0, 0.120, 1.10), (5, 3.6, 0.105, 0.95), (2, 22.0, 0.18, 1.25), (6, 45.0, 0.17, 1.35), (5, -57.0, 0.06, 0.70)]
+    let taken = [twinkle_spot(i) for i in 0..TWINKLES.len()]
+    for q in places_ {
+        let way = q.1 * PI / 180.0
+        for l in list[q.0].links {
+            let a = sky_spot(list[q.0].stars[l.0], way, q.2, q.3)
+            let b = sky_spot(list[q.0].stars[l.1], way, q.2, q.3)
+            k.mark([star_dome_at(mix(a.x, b.x, f(i) / 10.0), mix(a.y, b.y, f(i) / 10.0), -0.03) for i in 1..10], 1.7, 3)
+        }
+        for i in 0..list[q.0].stars.len() {
+            let c = sky_spot(list[q.0].stars[i], way, q.2, q.3)
+            taken.push(c)
+            let back = k.put(on_vault(c.x, c.y))
+            k.star_plate(0.0, 0.0, [0.17f32, 0.13, 0.15, 0.12][i % 4], [8u64, 6, 5, 6][i % 4], 0.015)
+            k.at = back
+        }
+    }
+    for i in 0..230 {
+        let c = v2(k.dice.sway(1.22), k.dice.span(0.03, 0.62))
+        if past_dome_cut(star_dome_at(c.x, c.y, 0.0)) > -0.5 { continue }
+        let clear_ = abs(c.x - tower_bay_way(c.x)) < 0.128
+        for q in taken { let d = v2((q.x - c.x) * TOWER_R, (q.y - c.y) * 14.6); if d.x * d.x + d.y * d.y < 0.20 { clear_ = false } }
+        if !clear_ { continue }
+        taken.push(c)
+        let back = k.put(on_vault(c.x, c.y))
+        k.star_plate(0.0, 0.0, k.dice.span(0.045, 0.105), k.dice.pick([4, 5, 6]).to_u64(), 0.012)
+        k.at = back
+    }
+}
+
+/// Height of the gallery along the wall, and how far it stands out.
+const STAR_WALK_UP: f32 = 2.85
+const STAR_WALK_IN: f32 = 7.43
+/// Where the gallery ends and its stair begins, and where the stair reaches the floor.
+const STAR_WALK_END: f32 = 0.7140
+const STAR_STAIR_FOOT: f32 = 1.2250
+
+/// The round wall: windows between slender shafts, a frieze of stars, and the toothed ring the dome turns on.
+fn Kit.tower_wall(mut k: Kit) {
+    let each = TAU / TOWER_SIDES
+    let hw = TOWER_R * std.f32.tan(PI / TOWER_SIDES)
+    for i in 0..9 {
+        let back = k.put(against_tower_wall((f(i) - 4.0) * each))
+        let holes: Vec<Vec<V2>> = [opening(0.0, 3.2, 0.62, 1.2, 2.1, 9)]
+        if i == 2 { holes.push(opening(0.0, -0.05, 0.80, 1.30, 1.9, 9)) }
+        k.look = PLASTER
+        k.dye = SALMON
+        k.plate([v2(hw, -0.1), v2(hw, TOWER_EAVES), v2(-hw, TOWER_EAVES), v2(-hw, -0.1)], holes, -0.5, 0.0)
+        k.dye = 0
+        k.window(0.0, 3.2, 0.62, 1.2, 2, GLASS_RED, 0.28)
+        // The frieze.
+        k.look = PLASTER
+        k.dye = NAVY
+        k.box(-hw, 5.76, 0.0, hw, 6.08, 0.05)
+        k.dye = 0
+        k.look = GILT
+        let star_ = k.put(shift(0.0, 5.92, 0.055))
+        for q in 0..5 { k.star_plate((f(q) - 2.0) * 0.44, 0.0, if q % 2 == 0 { 0.13 } else { 0.08 }, if q % 2 == 0 { 8 } else { 4 }, 0.012) }
+        k.at = star_
+        k.at = back
+    }
+    // Moldings under and over the frieze, a foot along the floor.
+    let corners: Vec<V3> = [on_tower_bay((f(i) - 4.5) * each, TOWER_R, 0.0) for i in 0..10]
+    for m in [(5.70f32, 0.07f32, 0.08f32), (6.06, 0.17, 0.12)] {
+        k.look = if m.1 > 0.1 { CARVED } else { GOLD }
+        k.sweep([p.add(v3(0.0, m.0, 0.0)) for p in corners], [v2(0.0, 0.0), v2(-m.1 * 0.6, m.2 * 0.25), v2(-m.1, m.2 * 0.55), v2(-m.1, m.2), v2(0.0, m.2)], v3(0.0, 1.0, 0.0), false)
+    }
+    k.look = CARVED
+    k.sweep(corners, [v2(-0.14, 0.0), v2(-0.14, 0.20), v2(-0.06, 0.30), v2(0.0, 0.32)], v3(0.0, 1.0, 0.0), false)
+    // Shafts in threes on the corners, from the floor to the ribs of the dome.
+    for i in 0..10 {
+        let a = (f(i) - 4.5) * each
+        for s in 0..3 {
+            let m = f(s) - 1.0
+            let p = on_tower_bay(a, TOWER_R - 0.06, 0.0).go(round_hub(a).cross(v3(0.0, 1.0, 0.0)), m * 0.155).go(round_hub(a), if s == 1 { -0.05 } else { 0.03 })
+            let r: f32 = if s == 1 { 0.085 } else { 0.058 }
+            k.look = CARVED
+            k.turned(p.x, 0.0, p.z, [v2(r * 2.0, 0.0), v2(r * 2.0, 0.24), v2(r * 1.5, 0.30), v2(r * 1.6, 0.36), v2(r, 0.42), v2(r, 5.30)], 12 + 2 * (s % 2))
+            k.look = GOLD
+            k.turned(p.x, 0.0, p.z, [v2(r, 5.28), v2(r * 1.5, 5.31), v2(r * 1.2, 5.37), v2(r * 1.3, 5.50), v2(r * 2.1, 5.66), v2(r * 2.1, 5.72)], 14)
+            k.turned(p.x, 0.0, p.z, [v2(r, 4.30), v2(r * 1.45, 4.33), v2(r * 1.45, 4.39), v2(r, 4.42)], 14)
+        }
+    }
+    // The toothed ring that the dome turns on.
+    k.look = GOLD
+    let teeth: u64 = 150
+    let d = 9.0 * each / f(teeth)
+    let edge = [v2(0.0, TOWER_R - 0.18), v2(0.22, TOWER_R - 0.18), v2(0.32, TOWER_R - 0.30), v2(0.62, TOWER_R - 0.30), v2(0.74, TOWER_R - 0.18), v2(1.0, TOWER_R - 0.18)]
+    let _ = k.fresh()
+    for side in 0..2 {
+        for i in 0..teeth * 5 {
+            let a = d * (f(i / 5) - f(teeth) * 0.5)
+            let p = edge[i % 5]
+            let q = edge[i % 5 + 1]
+            if side == 0 {
+                k.flat3(on_tower_bay(a + d * p.x, p.y, 6.30), on_tower_bay(a + d * q.x, q.y, 6.30), on_tower_bay(a + d * q.x, TOWER_R - 0.02, 6.30))
+                k.flat3(on_tower_bay(a + d * p.x, p.y, 6.30), on_tower_bay(a + d * q.x, TOWER_R - 0.02, 6.30), on_tower_bay(a + d * p.x, TOWER_R - 0.02, 6.30))
+            } else { k.flat([on_tower_bay(a + d * p.x, p.y, 6.19), on_tower_bay(a + d * q.x, q.y, 6.19), on_tower_bay(a + d * q.x, q.y, 6.30), on_tower_bay(a + d * p.x, p.y, 6.30)]) }
+        }
+    }
+}
+
+/// A door of copper sheet in a pointed frame, in a wall that is open behind it. The wall is the plane z = 0.
+fn Kit.copper_door(mut k: Kit, half: f32, tall: f32) {
+    k.look = CARVED
+    k.prism(arch_ring(0.0, half, half + 0.26, tall, 1.9, 10), -0.40, 0.03)
+    k.roll(opening(0.0, 0.0, half + 0.06, tall, 1.9, 10), 0.03, 0.055, false)
+    k.roll(opening(0.0, 0.0, half + 0.20, tall, 1.9, 10), 0.03, 0.055, false)
+    for s in [1.0f32, -1.0] {
+        let leaf: Vec<V2> = [v2(0.012 * s, 0.0)]
+        for q in opening(0.0, 0.0, half, tall, 1.9, 8) { if q.x * s > 0.012 { leaf.push(q) } }
+        leaf.push(v2(0.012 * s, tall + arch_rise(half, 1.9) - 0.03))
+        k.look = NEW_COPPER
+        k.prism(leaf, -0.22, -0.16)
+        k.look = GOLD
+        for y in [0.32f32, 1.18] {
+            k.prism([v2(half * s, y - 0.05), v2(half * 0.25 * s, y), v2(half * s, y + 0.05)], -0.16, -0.13)
+            for q in 0..3 { k.ball(v3(half * (0.88 - 0.22 * f(q)) * s, y, -0.13), v3(0.022, 0.022, 0.02), 6) }
+        }
+        k.roll(ring2(0.12 * s, 0.94, 0.055, 14), -0.15, 0.016, true)
+    }
+    k.look = GILT
+    let b = k.put(shift(0.0, 0.0, -0.15))
+    k.star_plate(0.0, tall + 0.20, 0.20, 8, 0.02)
+    k.at = b
+}
+
+/// A case of shallow drawers for maps, with rolled charts in pigeonholes above. Its back stands on the plane z = 0.
+fn Kit.chart_case(mut k: Kit, w: f32) {
+    let h = w * 0.5
+    k.dye = 0
+    k.look = WOOD
+    k.box(-h - 0.03, 0.0, 0.0, h + 0.03, 0.12, 0.60)
+    k.box(-h, 0.12, 0.0, h, 1.12, 0.55)
+    k.box(-h - 0.04, 1.12, 0.0, h + 0.04, 1.18, 0.62)
+    for col in 0..2 {
+        for row in 0..7 {
+            let x0 = -h + 0.04 + f(col) * h
+            let x1 = x0 + h - 0.08
+            let y0 = 0.16 + f(row) * 0.136
+            k.look = WOOD
+            k.dye = k.dice.pick([0, 0, RUST, UMBER])
+            k.box(x0, y0, 0.54, x1, y0 + 0.116, 0.57)
+            k.dye = 0
+            k.look = GOLD
+            for q in [0.24f32, 0.76] { k.ball(v3(mix(x0, x1, q), y0 + 0.055, 0.585), v3(0.026, 0.022, 0.024), 7) }
+            k.look = PAGE
+            k.box((x0 + x1) * 0.5 - 0.07, y0 + 0.035, 0.57, (x0 + x1) * 0.5 + 0.07, y0 + 0.085, 0.578)
+        }
+    }
+    // Pigeonholes.
+    let rows: u64 = 3
+    let cols: u64 = 6
+    k.look = PLASTER
+    k.dye = NAVY
+    k.box(-h + 0.02, 1.18, 0.0, h - 0.02, 2.02, 0.04)
+    k.dye = 0
+    k.look = WOOD
+    for i in 0..cols + 1 { let x = mix(-h + 0.02, h - 0.02, f(i) / f(cols)); k.box(x - 0.018, 1.18, 0.0, x + 0.018, 2.02, 0.40) }
+    for i in 0..rows + 1 { let y = 1.18 + 0.84 * f(i) / f(rows); k.box(-h, y - 0.015, 0.0, h, y + 0.015, 0.41) }
+    k.box(-h - 0.05, 2.03, 0.0, h + 0.05, 2.10, 0.46)
+    for i in 0..cols { for j in 0..rows {
+        let x = mix(-h + 0.02, h - 0.02, (f(i) + 0.5) / f(cols))
+        let y = 1.18 + 0.84 * f(j) / f(rows) + 0.015
+        for q in 0..3 {
+            if k.dice.roll() < 0.22 { continue }
+            let r = k.dice.span(0.040, 0.054)
+            let at_ = v3(x + [-0.062f32, 0.062, 0.0][q], y + [0.055f32, 0.055, 0.155][q], 0.0)
+            let long = k.dice.span(0.36, 0.52)
+            k.look = PAGE
+            k.dye = k.dice.pick([0, 0, CREAM, SAND])
+            k.rod(at_.add(v3(0.0, 0.0, 0.05)), at_.add(v3(0.0, 0.0, long)), r, 9)
+            k.dye = 0
+            k.mark([at_.add(v3(cos(f(m) * 0.9) * r * (0.75 - 0.06 * f(m)), sin(f(m) * 0.9) * r * (0.75 - 0.06 * f(m)), long + 0.004)) for m in 0..10], 1.0, 7)
+            if q == 2 { k.look = CLOTH; k.dye = k.dice.pick([EMERALD, CRIMSON, COBALT]); k.rod(at_.add(v3(0.0, 0.0, long - 0.09)), at_.add(v3(0.0, 0.0, long - 0.06)), r + 0.007, 9); k.dye = 0 }
+        }
+    } }
+}
+
+/// A great brass quadrant on a blue panel, for measuring how high the stars pass.
+fn Kit.wall_quadrant(mut k: Kit) {
+    k.look = PLASTER
+    k.dye = NAVY
+    k.box(-0.98, 0.42, 0.0, 0.98, 2.34, 0.05)
+    k.dye = 0
+    k.look = CARVED
+    k.bar([v2(-0.98, 0.42), v2(0.98, 0.42), v2(0.98, 2.34), v2(-0.98, 2.34)], 0.0, 0.12, 0.11, true)
+    let c = v2(-0.78, 2.16)
+    k.look = GOLD
+    for q in [(1.58f32, 0.13f32), (1.30, 0.05)] { k.bar([c.add(spoke2(-f(i) / 24.0 * PI * 0.5, q.0)) for i in 0..25], 0.05, q.1, 0.05, false) }
+    k.bar([c, c.add(v2(1.60, 0.0))], 0.05, 0.08, 0.05, false)
+    k.bar([c, c.add(v2(0.0, -1.60))], 0.05, 0.08, 0.05, false)
+    for i in 1..18 { let a = -f(i) / 18.0 * PI * 0.5; let p = c.add(spoke2(a, 1.54)); let q = c.add(spoke2(a, if i % 3 == 0 { 1.36 } else { 1.46 })); k.mark([v3(p.x, p.y, 0.105), v3(q.x, q.y, 0.105)], if i % 3 == 0 { 1.8 } else { 1.2 }, 7) }
+    k.look = NEW_COPPER
+    let tip = c.add(spoke2(-0.72, 1.70))
+    k.rod(v3(c.x, c.y, 0.14), v3(tip.x, tip.y, 0.14), 0.034, 9)
+    k.look = GOLD
+    k.ball(v3(c.x, c.y, 0.12), v3(0.075, 0.075, 0.06), 10)
+    k.rod(v3(tip.x, tip.y, 0.14).lerp(v3(c.x, c.y, 0.14), 0.05), v3(tip.x, tip.y, 0.14), 0.050, 10)
+    k.look = GILT
+    let b = k.put(shift(0.0, 0.0, 0.055))
+    for q in [(0.70f32, 0.68f32, 0.14f32), (0.44, 1.02, 0.07), (0.78, 1.02, 0.06), (-0.36, 1.72, 0.08), (0.05, 1.86, 0.06)] { k.star_plate(q.0, q.1, q.2, if q.2 > 0.1 { 8 } else { 5 }, 0.012) }
+    k.at = b
+}
+
+/// What stands along the wall below the gallery.
+fn Kit.wall_things(mut k: Kit) {
+    let each = TAU / TOWER_SIDES
+    for i in 0..7 {
+        let back = k.put(against_tower_wall((f(i) - 4.0) * each))
+        match i {
+            0 => { k.chart_case(1.96) }
+            1 => { k.chart_case(1.96) }
+            2 => { k.copper_door(0.54, 1.30) }
+            3 => { k.wall_quadrant() }
+            5 => { k.chart_case(1.96) }
+            6 => { k.banner(0.0, 2.42, 0.10, 1.05, 1.95, TEAL) }
+            _ => {}
+        }
+        k.at = back
+    }
+}
+
+/// The columns that carry the ends of the cut dome, and beside them two turrets: one with a tall spire, one with a small dome of its own.
+fn Kit.gate_turrets(mut k: Kit) {
+    for s in [-1.0f32, 1.0] {
+        let p = on_tower_bay(1.292 * s, 9.02, 0.0)
+        k.look = MARBLE
+        k.turned(p.x, 0.0, p.z, [v2(0.27, 0.50), v2(0.255, 5.40)], 24)
+        k.look = CARVED
+        k.turned(p.x, 0.0, p.z, [v2(0.46, 0.0), v2(0.46, 0.22), v2(0.38, 0.28), v2(0.40, 0.36), v2(0.30, 0.44), v2(0.27, 0.52)], 24)
+        k.look = GOLD
+        k.turned(p.x, 0.0, p.z, [v2(0.255, 5.36), v2(0.33, 5.40), v2(0.28, 5.47), v2(0.31, 5.62), v2(0.47, 5.92), v2(0.47, 6.02)], 24)
+        for i in 0..8 { let a = f(i) / 8.0 * TAU; k.bud(v3(p.x + cos(a) * 0.34, 5.66, p.z + sin(a) * 0.34), v3(cos(a), 0.55, sin(a)).norm(), 0.20) }
+        k.look = CARVED
+        k.turned(p.x, 0.0, p.z, [v2(0.52, 6.02), v2(0.56, 6.06), v2(0.56, 6.18), v2(0.0, 6.18)], 8)
+        let c = TOWER_HUB.go(round_hub(1.361 * s), 10.25)
+        let back = k.put(shift(c.x, 0.0, c.z))
+        k.star_turret(if s < 0.0 { 10.4 } else { 7.0 }, s < 0.0)
+        k.at = back
+    }
+}
+
+/// An eight-sided turret of pale stone `tall` to its cornice, with lit windows and a frieze of stars.
+fn Kit.star_turret(mut k: Kit, tall: f32, spire: bool) {
+    let r: f32 = 1.2
+    let flat_ = r * cos(PI / 8.0)
+    k.look = STONE
+    k.lathe([v2(r, 0.5), v2(r, tall - 0.8)], 8)
+    k.look = CARVED
+    k.lathe([v2(r + 0.22, 0.0), v2(r + 0.22, 0.34), v2(r + 0.10, 0.46), v2(r + 0.10, 0.60), v2(r, 0.68)], 8)
+    let y = 3.15
+    while y < tall - 1.5 { k.lathe([v2(r, y - 0.10), v2(r + 0.12, y - 0.02), v2(r + 0.12, y + 0.07), v2(r, y + 0.16)], 8); y += 2.45 }
+    k.lathe([v2(r, tall - 0.98), v2(r + 0.08, tall - 0.90), v2(r + 0.08, tall - 0.80), v2(r + 0.02, tall - 0.78)], 8)
+    k.lathe([v2(r + 0.02, tall - 0.24), v2(r + 0.24, tall - 0.02), v2(r + 0.24, tall + 0.12), v2(r, tall + 0.14)], 8)
+    k.look = NIGHT_ENAMEL
+    k.lathe([v2(r + 0.03, tall - 0.80), v2(r + 0.03, tall - 0.22)], 8)
+    // The door stands in a small porch, turned to the open floor.
+    let porch = k.put(turn_y(PI * 0.25).then(shift(0.0, 0.0, flat_)))
+    k.look = CARVED
+    k.plate(door_wall(0.62, 2.52, 0.40, 1.42, 1.9), [], -0.05, 0.30)
+    k.gablet(0.0, 2.52, 0.74, 0.86, 0.0, 0.34, 0.13)
+    k.roll(opening(0.0, 0.0, 0.45, 1.42, 1.9, 9), 0.30, 0.05, false)
+    k.look = NEW_COPPER
+    k.prism(opening(0.0, 0.0, 0.41, 1.42, 1.9, 9), 0.05, 0.10)
+    k.look = GOLD
+    for y in [0.36f32, 1.30] { k.prism([v2(-0.40, y - 0.045), v2(0.24, y), v2(-0.40, y + 0.045)], 0.10, 0.125) }
+    k.roll(ring2(0.24, 0.96, 0.05, 14), 0.10, 0.015, true)
+    k.look = GILT
+    let g = k.put(shift(0.0, 0.0, 0.345))
+    k.star_plate(0.0, 2.80, 0.19, 8, 0.02)
+    k.at = g
+    k.at = porch
+    for i in 0..8 {
+        let a = f(i) * PI * 0.25
+        if k.at.dir(v3(sin(a), 0.0, cos(a))).dot(EYE) > -0.05 { continue }
+        let b = k.put(turn_y(a))
+        let c = k.put(shift(0.0, 0.0, flat_))
+        let w = 0.98
+        while w < tall - 1.7 {
+            if w > 2.6 || i != 1 { k.casement(0.0, w + 0.12, 0.44, 1.42, true, 0, 0, 0, true) }
+            w += 2.45
+        }
+        k.at = c
+        k.look = GILT
+        let e = k.put(shift(0.0, tall - 0.51, flat_ + 0.035))
+        k.star_plate(0.0, 0.0, 0.20, 8, 0.02)
+        for m in [-0.33f32, 0.33] { k.star_plate(m, 0.0, 0.09, 4, 0.015) }
+        k.at = e
+        if spire { k.look = CARVED; k.gablet(0.0, tall + 0.12, 0.44, 0.92, flat_ - 0.02, flat_ + 0.14, 0.13); k.look = GILT; let g = k.put(shift(0.0, 0.0, flat_ + 0.145)); k.star_plate(0.0, tall + 0.42, 0.15, 6, 0.015); k.at = g }
+        k.at = b
+    }
+    if spire {
+        for i in 0..8 {
+            let a = (f(i) + 0.5) * PI * 0.25
+            let d = v3(cos(a), 0.0, sin(a))
+            k.look = NEW_COPPER_SHEETS
+            k.spire_face(a, tall + 0.10, 6.2, r * 0.98)
+            let edge: Vec<V3> = [d.mul(spire_width(0.0, r * 0.98)).add(v3(0.0, tall + 0.10, 0.0)), d.mul(spire_width(0.33, r * 0.98)).add(v3(0.0, tall + 0.10 + 6.2 * 0.33, 0.0)), d.mul(spire_width(0.66, r * 0.98)).add(v3(0.0, tall + 0.10 + 6.2 * 0.66, 0.0)), d.mul(spire_width(1.0, r * 0.98)).add(v3(0.0, tall + 6.3, 0.0))]
+            k.look = GOLD
+            k.tube(edge, [0.045, 0.040, 0.032, 0.022], 6)
+            for q in 0..3 { k.buds(edge[q], edge[q + 1], d, 0.55, 0.22 - 0.045 * f(q)) }
+        }
+        k.star_on_ball(tall + 6.2, 1.0)
+    } else {
+        k.turret_dome(tall + 0.12, r + 0.02)
+    }
+}
+
+/// How far a corner of the spire stands out at `t` of its height: it flares a little at the foot.
+fn spire_width(t: f32, r: f32) -> f32 { mix(r, 0.05, t) - 0.10 * r * sin(t * PI) }
+
+/// One of the eight faces of the spire, from the corner at angle `a` to the next, in lapped copper plates.
+fn Kit.spire_face(mut k: Kit, a: f32, y: f32, tall: f32, r: f32) {
+    let rows: u64 = 11
+    let p = v3(cos(a), 0.0, sin(a))
+    let q = v3(cos(a + PI * 0.25), 0.0, sin(a + PI * 0.25))
+    if k.at.dir(p.add(q)).dot(EYE) > 0.3 { return }
+    for j in 0..rows {
+        let t0 = f(j) / f(rows)
+        let t1 = f(j + 1) / f(rows)
+        let w0 = spire_width(t0, r) + 0.05
+        let w1 = spire_width(t1, r)
+        let joints: Vec<f32> = [0.0, 1.0]
+        if j < 5 { joints = [0.0, if j % 2 == 0 { 0.5 } else { 0.32 }, 1.0] }
+        for i in 0..joints.len() - 1 {
+            let c = p.lerp(q, joints[i])
+            let d = p.lerp(q, joints[i + 1])
+            k.flat([c.mul(w0).add(v3(0.0, y + tall * t0, 0.0)), d.mul(w0).add(v3(0.0, y + tall * t0, 0.0)), d.mul(w1).add(v3(0.0, y + tall * t1, 0.0)), c.mul(w1).add(v3(0.0, y + tall * t1, 0.0))])
+        }
+    }
+}
+
+/// The top of a turret or dome: a stem with a ball, and a gold star that faces the reader.
+fn Kit.star_on_ball(mut k: Kit, y: f32, s: f32) {
+    k.look = GOLD
+    k.turned(0.0, y, 0.0, [v2(0.12 * s, -0.10 * s), v2(0.07 * s, 0.10 * s), v2(0.05 * s, 0.26 * s), v2(0.20 * s, 0.40 * s), v2(0.20 * s, 0.50 * s), v2(0.05 * s, 0.66 * s), v2(0.035 * s, 1.0 * s)], 16)
+    k.look = GILT
+    let b = k.put(shift(0.0, y + 1.32 * s, 0.0).then(turn_y(PI * 0.25)))
+    k.star_plate(0.0, 0.0, 0.46 * s, 8, 0.06)
+    k.at = b
+}
+
+/// A little copper dome with a slit, and a telescope looking out of it.
+fn Kit.turret_dome(mut k: Kit, y: f32, r: f32) {
+    let tall = r * 1.12
+    k.look = GOLD
+    k.turned(0.0, y, 0.0, [v2(r, 0.0), v2(r + 0.10, 0.03), v2(r + 0.10, 0.14), v2(r, 0.18)], 32)
+    k.look = NEW_COPPER_SCALES
+    k.turned(0.0, y, 0.0, [v2(r * cos(f(i) / 9.0 * PI * 0.5), 0.16 + tall * sin(f(i) / 9.0 * PI * 0.5)) for i in 0..10], 32)
+    k.look = GOLD
+    for i in 0..10 {
+        let a = (f(i) + 0.5) / 10.0 * TAU
+        k.tube([v3(cos(a) * (r + 0.02) * cos(f(j) / 10.0 * PI * 0.5), y + 0.16 + (tall + 0.02) * sin(f(j) / 10.0 * PI * 0.5), sin(a) * (r + 0.02) * cos(f(j) / 10.0 * PI * 0.5)) for j in 0..11], [0.038], 6)
+    }
+    // The slit faces the reader's right; two rails run up beside it.
+    let b = k.put(shift(0.0, y + 0.16, 0.0).then(turn_y(1.25)))
+    k.look = VOID
+    let _ = k.fresh()
+    for i in 0..9 {
+        let t0 = mix(0.10, 1.35, f(i) / 9.0)
+        let t1 = mix(0.10, 1.35, f(i + 1) / 9.0)
+        let p = v3(0.0, tall * 1.03 * sin(t0), r * 1.03 * cos(t0))
+        let q = v3(0.0, tall * 1.03 * sin(t1), r * 1.03 * cos(t1))
+        k.flat3(p.add(v3(-0.24, 0.0, 0.0)), p.add(v3(0.24, 0.0, 0.0)), q.add(v3(0.24, 0.0, 0.0)))
+        k.flat3(p.add(v3(-0.24, 0.0, 0.0)), q.add(v3(0.24, 0.0, 0.0)), q.add(v3(-0.24, 0.0, 0.0)))
+    }
+    k.look = GOLD
+    for s in [-0.27f32, 0.27] { k.tube([v3(s, tall * 1.05 * sin(mix(0.06, 1.42, f(i) / 10.0)), r * 1.05 * cos(mix(0.06, 1.42, f(i) / 10.0))) for i in 0..11], [0.05], 6) }
+    let t = k.put(shift(0.0, 0.35, 0.10).then(turn_x(0.88)))
+    k.finder_tube(0.2, 2.35, 0.17)
+    k.at = t
+    k.at = b
+    k.star_on_ball(y + 0.10 + tall, 0.72)
+}
+
+/// The gallery on its brass brackets, lanterns below it, and the stair that curves up to it.
+fn Kit.star_walk(mut k: Kit) {
+    let each = TAU / TOWER_SIDES
+    let start = -4.5 * each
+    k.look = MARBLE
+    k.tower_bay_slab(start, STAR_WALK_END, STAR_WALK_IN, TOWER_R, STAR_WALK_UP - 0.13, STAR_WALK_UP)
+    k.look = GOLD
+    k.tower_bay_slab(start, STAR_WALK_END, STAR_WALK_IN + 0.06, STAR_WALK_IN + 0.16, STAR_WALK_UP - 0.22, STAR_WALK_UP - 0.13)
+    for c in 0..8 {
+        let a = start + each * f(c)
+        let back = k.put(shift(TOWER_HUB.x, 0.0, TOWER_HUB.z).then(turn_y(PI * 0.25 - a)).then(shift(0.0, STAR_WALK_UP - 0.13, -TOWER_R)).then(turn_y(-PI * 0.5)))
+        let out = TOWER_R - STAR_WALK_IN - 0.08
+        let arm: Vec<V2> = [v2(0.10, 0.0), v2(0.10, -1.05)]
+        for i in 0..11 { let t = f(i) / 10.0 * PI * 0.5; arm.push(v2(mix(0.18, out, 1.0 - cos(t)), -0.88 + 0.78 * sin(t))) }
+        arm.push(v2(out, 0.0))
+        k.look = GOLD
+        k.plate(arm, [ring2(0.38, -0.26, 0.165, 18)], -0.035, 0.035)
+        k.bar(ring2(0.38, -0.26, 0.165, 18), 0.03, 0.03, 0.04, true)
+        k.at = back
+        if c > 0 {
+            let p = on_tower_bay(a, STAR_WALK_IN + 0.08, STAR_WALK_UP - 0.20)
+            let hang = k.put(shift(p.x, p.y, p.z))
+            k.lantern(0.78, 2.6)
+            k.at = hang
+        }
+    }
+    for i in 0..7 {
+        let a = (f(i) - 4.0) * each
+        let hw = (STAR_WALK_IN + 0.10) * std.f32.tan(PI / TOWER_SIDES)
+        let back = k.put(against_tower_wall(a).then(shift(0.0, STAR_WALK_UP, TOWER_R - STAR_WALK_IN - 0.10)))
+        k.gallery_rail(-hw, if i == 6 { hw - 0.02 } else { hw }, 0.0, 0.0, 0.98)
+        k.at = back
+    }
+    // The stair.
+    let n: u64 = 15
+    let turn = (STAR_STAIR_FOOT - STAR_WALK_END) / f(n)
+    let rise = STAR_WALK_UP / f(n + 1)
+    for i in 0..n {
+        let b = STAR_STAIR_FOOT - turn * f(i)
+        let y = rise * f(i + 1)
+        k.look = STONE
+        k.tower_bay_slab(b - turn, b, STAR_WALK_IN + 0.10, TOWER_R, 0.0, y - 0.05)
+        k.look = MARBLE
+        k.tower_bay_slab(b - turn, b + 0.004, STAR_WALK_IN + 0.05, TOWER_R, y - 0.05, y)
+        let p = on_tower_bay(b - turn * 0.5, STAR_WALK_IN + 0.16, y)
+        k.look = IRON
+        k.rod(p, p.add(v3(0.0, 0.92 + rise * 0.5, 0.0)), 0.018, 6)
+        k.look = GOLD
+        k.turned(p.x, p.y + 0.42, p.z, [v2(0.018, -0.09), v2(0.05, 0.0), v2(0.018, 0.09)], 8)
+    }
+    // Pointed niches in the side of the stair, as tall as its slope leaves room for.
+    for i in 0..4 {
+        let a = STAR_WALK_END + (STAR_STAIR_FOOT - STAR_WALK_END) * (f(i) + 0.42) / 7.2
+        let top = STAR_WALK_UP * (1.0 - (f(i) + 0.42) / 7.2)
+        let mid = tower_bay_way(a)
+        let back = k.put(against_tower_wall(mid).then(shift(-(STAR_WALK_IN + 0.10) * std.f32.tan(a - mid), 0.0, TOWER_R - STAR_WALK_IN - 0.10)))
+        k.look = CARVED
+        k.bar(opening(0.0, 0.10, 0.20, top - 0.88, 1.9, 6), 0.0, 0.07, 0.06, false)
+        k.look = PLASTER
+        k.dye = NAVY
+        k.prism(opening(0.0, 0.10, 0.18, top - 0.88, 1.9, 6), 0.0, 0.014)
+        k.dye = 0
+        k.at = back
+    }
+    let rail: Vec<V3> = []
+    for i in 0..n + 2 { let b = STAR_STAIR_FOOT - turn * f(i); rail.push(on_tower_bay(b, STAR_WALK_IN + 0.16, rise * f(i) + 0.98)) }
+    k.look = GOLD
+    k.tube(rail, [0.045], 8)
+    // A post with a glass globe at the foot of the rail.
+    let p = on_tower_bay(STAR_STAIR_FOOT + 0.012, STAR_WALK_IN + 0.16, 0.0)
+    k.turned(p.x, p.y, p.z, [v2(0.15, 0.0), v2(0.15, 0.10), v2(0.09, 0.16), v2(0.06, 0.30), v2(0.055, 0.70), v2(0.10, 0.78), v2(0.06, 0.86), v2(0.06, 1.02), v2(0.12, 1.10), v2(0.12, 1.13), v2(0.0, 1.13)], 16)
+    k.look = LAMP_GLASS
+    k.ball(v3(p.x, p.y + 1.30, p.z), v3(0.17, 0.17, 0.17), 14)
+    k.lamp(v3(p.x, p.y + 1.30, p.z), 1.6, 0.18, 6.0, v3(1.0, 0.62, 0.24))
+}
+
+/// A flat ring let into the floor, a finger thick at most.
+fn Kit.floor_ring(mut k: Kit, r0: f32, r1: f32, y: f32) { k.floor_bow(r0, r1, y, 0.0, TAU) }
+/// Part of such a ring, from world direction `a0` to `a1`.
+fn Kit.floor_bow(mut k: Kit, r0: f32, r1: f32, y: f32, a0: f32, a1: f32) {
+    let n = ((a1 - a0) * 20.0).to_u64()
+    let _ = k.fresh()
+    for i in 0..n {
+        let a = mix(a0, a1, f(i) / f(n))
+        let b = mix(a0, a1, f(i + 1) / f(n))
+        k.flat3(v3(sin(a) * r0, y, cos(a) * r0), v3(sin(a) * r1, y, cos(a) * r1), v3(sin(b) * r1, y, cos(b) * r1))
+        k.flat3(v3(sin(a) * r0, y, cos(a) * r0), v3(sin(b) * r1, y, cos(b) * r1), v3(sin(b) * r0, y, cos(b) * r0))
+    }
+}
+
+/// Points along a bow round (x, y).
+fn sign_bow(x: f32, y: f32, r: f32, a0: f32, a1: f32) -> Vec<V2> { [v2(x + cos(mix(a0, a1, f(i) / 10.0)) * r, y + sin(mix(a0, a1, f(i) / 10.0)) * r) for i in 0..11] }
+
+/// The twelve signs of the zodiac as strokes, each about one unit tall.
+fn zodiac_signs() -> Vec<Vec<Vec<V2>>> {
+    let ram: Vec<Vec<V2>> = [sign_bow(-0.22, 0.24, 0.20, PI * 1.25, 0.0), sign_bow(0.22, 0.24, 0.20, -PI * 0.25, PI), [v2(-0.02, 0.24), v2(0.0, -0.50)], [v2(0.02, 0.24), v2(0.0, -0.50)]]
+    let bull: Vec<Vec<V2>> = [sign_bow(0.0, -0.20, 0.27, 0.0, TAU), sign_bow(0.0, 0.44, 0.37, -PI, 0.0)]
+    let twins: Vec<Vec<V2>> = [[v2(-0.17, -0.38), v2(-0.17, 0.38)], [v2(0.17, -0.38), v2(0.17, 0.38)], sign_bow(0.0, 0.92, 0.62, PI * 1.28, PI * 1.72), sign_bow(0.0, -0.92, 0.62, PI * 0.72, PI * 0.28)]
+    let crab: Vec<Vec<V2>> = [sign_bow(-0.26, 0.10, 0.12, 0.0, TAU), sign_bow(0.26, -0.10, 0.12, 0.0, TAU), sign_bow(0.02, -0.02, 0.44, PI * 0.90, PI * 0.18), sign_bow(-0.02, 0.02, 0.44, -PI * 0.10, -PI * 0.82)]
+    let lion: Vec<Vec<V2>> = [sign_bow(-0.24, -0.12, 0.14, 0.0, TAU), sign_bow(0.06, 0.18, 0.26, PI * 1.15, 0.0), [v2(0.32, 0.18), v2(0.24, -0.10), v2(0.16, -0.32)], sign_bow(0.28, -0.34, 0.12, PI, PI * 1.85)]
+    let maid: Vec<Vec<V2>> = [[v2(-0.42, 0.36), v2(-0.34, 0.28), v2(-0.34, -0.34)], sign_bow(-0.21, 0.24, 0.13, PI, 0.0), [v2(-0.08, 0.24), v2(-0.08, -0.34)], sign_bow(0.05, 0.24, 0.13, PI, 0.0), [v2(0.18, 0.24), v2(0.18, -0.30), v2(0.34, -0.48)], sign_bow(0.24, 0.0, 0.16, PI * 0.6, -PI * 0.75)]
+    let scales: Vec<Vec<V2>> = [[v2(-0.42, -0.34), v2(0.42, -0.34)], [v2(-0.42, -0.10), v2(-0.16, -0.10)], sign_bow(0.0, 0.12, 0.27, PI * 1.30, -PI * 0.30), [v2(0.16, -0.10), v2(0.42, -0.10)]]
+    let scorpion: Vec<Vec<V2>> = [[v2(-0.44, 0.36), v2(-0.36, 0.28), v2(-0.36, -0.34)], sign_bow(-0.23, 0.24, 0.13, PI, 0.0), [v2(-0.10, 0.24), v2(-0.10, -0.34)], sign_bow(0.03, 0.24, 0.13, PI, 0.0), [v2(0.16, 0.24), v2(0.16, -0.28), v2(0.26, -0.40), v2(0.44, -0.22)], [v2(0.30, -0.20), v2(0.44, -0.22), v2(0.44, -0.37)]]
+    let archer: Vec<Vec<V2>> = [[v2(-0.36, -0.40), v2(0.36, 0.38)], [v2(0.02, 0.38), v2(0.36, 0.38), v2(0.36, 0.02)], [v2(-0.32, 0.06), v2(0.06, -0.32)]]
+    let goat: Vec<Vec<V2>> = [[v2(-0.40, 0.36), v2(-0.26, 0.20), v2(-0.24, -0.26)], sign_bow(-0.09, 0.18, 0.15, PI, 0.0), [v2(0.06, 0.18), v2(0.08, -0.20), v2(-0.02, -0.44)], sign_bow(0.24, -0.16, 0.16, PI, -PI)]
+    let water: Vec<Vec<V2>> = [[v2(-0.44, 0.06), v2(-0.24, 0.26), v2(-0.10, 0.06), v2(0.08, 0.26), v2(0.22, 0.06), v2(0.44, 0.26)], [v2(-0.44, -0.26), v2(-0.24, -0.06), v2(-0.10, -0.26), v2(0.08, -0.06), v2(0.22, -0.26), v2(0.44, -0.06)]]
+    let fish: Vec<Vec<V2>> = [sign_bow(-0.68, 0.0, 0.56, -PI * 0.26, PI * 0.26), sign_bow(0.68, 0.0, 0.56, PI * 1.26, PI * 0.74), [v2(-0.30, 0.0), v2(0.30, 0.0)]]
+    [ram, bull, twins, crab, lion, maid, scales, scorpion, archer, goat, water, fish]
+}
+
+/// A placement flat on the floor `r` out from the hub in world direction `a`: local y points at the hub, z up.
+fn flat_by_hub(a: f32, r: f32, y: f32) -> Xf { shift(TOWER_HUB.x, y, TOWER_HUB.z).then(turn_y(a)).then(shift(0.0, 0.0, r)).then(turn_x(-PI * 0.5)) }
+
+/// The star map of the floor: the zodiac round the platform, figures of stars on the pale marble, and a scale of days.
+fn Kit.star_floor(mut k: Kit) {
+    let hub = k.put(shift(TOWER_HUB.x, 0.0, TOWER_HUB.z))
+    k.loose = true
+    k.look = RINGS
+    k.ground(-12.0 - TOWER_HUB.x, -12.0 - TOWER_HUB.z, 12.0 - TOWER_HUB.x, 12.0 - TOWER_HUB.z, 0.0)
+    k.loose = false
+    k.look = PLASTER
+    k.dye = NAVY
+    k.floor_ring(5.35, 6.65, 0.008)
+    // The band of days runs out to the far edges of the slab.
+    k.floor_bow(11.75, 12.45, 0.008, -1.02, 2.59)
+    k.dye = 0
+    k.look = GOLD
+    for r in [5.27f32, 6.65] { k.floor_ring(r, r + 0.09, 0.012) }
+    for r in [11.68f32, 12.45] { k.floor_bow(r, r + 0.09, 0.012, -1.02, 2.59) }
+    k.at = hub
+    let each = TAU / 12.0
+    let all_ = zodiac_signs()
+    for i in 0..12 {
+        let back = k.put(flat_by_hub(f(i) * each + 0.10, 6.0, 0.008))
+        k.look = GOLD
+        for path in all_[i] { k.bar([q.mul(0.88) for q in path], 0.0, 0.085, 0.022, false) }
+        k.at = back
+        let mid = k.put(flat_by_hub((f(i) + 0.5) * each + 0.10, 6.0, 0.010))
+        k.look = GILT
+        k.star_plate(0.0, 0.0, 0.30, 8, 0.015)
+        k.at = mid
+        for s in [-0.24f32, 0.24] { let b = k.put(flat_by_hub((f(i) + 0.5 + s) * each + 0.10, 6.0, 0.010)); k.star_plate(0.0, 0.0, 0.10, 4, 0.012); k.at = b }
+    }
+    // The outer band counts the days: a long stroke for every tenth, a star for every month.
+    for i in 0..144 {
+        let a = f(i) / 144.0 * TAU
+        let d = v3(sin(a), 0.0, cos(a))
+        let p = TOWER_HUB.go(d, 11.80)
+        if max(p.x, p.z) > 11.9 || min(p.x, p.z) < -11.9 { continue }
+        if i % 12 == 6 { let b = k.put(flat_by_hub(a, 12.14, 0.010)); k.look = GILT; k.star_plate(0.0, 0.0, 0.24, 8, 0.015); k.at = b; continue }
+        k.mark([p.add(v3(0.0, 0.014, 0.0)), TOWER_HUB.go(d, if i % 3 == 0 { 12.22 } else { 12.02 }).add(v3(0.0, 0.014, 0.0))], if i % 3 == 0 { 2.2 } else { 1.5 }, 3)
+    }
+    // Figures of stars on the open floor: which one, its world direction, how far out, how large.
+    let list = star_figures()
+    for q in [(0u64, 0.80f32, 9.0f32, 1.75f32), (2, 1.32, 9.1, 1.45), (3, 0.28, 9.1, 1.60), (4, 1.83, 9.1, 1.55), (6, -0.24, 9.2, 1.45), (1, -0.72, 9.2, 1.35)] {
+        let back = k.put(flat_by_hub(q.1, q.2, 0.0))
+        for l in list[q.0].links {
+            let a = list[q.0].stars[l.0].mul(q.3)
+            let b = list[q.0].stars[l.1].mul(q.3)
+            let d = b.sub(a).norm()
+            k.mark([v3(a.x + d.x * 0.24, a.y + d.y * 0.24, 0.006), v3(b.x - d.x * 0.24, b.y - d.y * 0.24, 0.006)], 2.2, 8)
+        }
+        for i in 0..list[q.0].stars.len() {
+            let c = list[q.0].stars[i].mul(q.3)
+            k.look = if i % 3 == 0 { GOLD } else { PLASTER }
+            k.dye = if i % 3 == 0 { 0 } else { COBALT }
+            k.star_plate(c.x, c.y, [0.25f32, 0.19, 0.21, 0.17][i % 4], [8u64, 6, 5, 6][i % 4], 0.012)
+        }
+        k.dye = 0
+        k.at = back
+    }
+}
+
+/// Three steps up to the turning floor of the telescope, with its toothed ring and rings of enamel and brass.
+fn Kit.turning_platform(mut k: Kit) {
+    let hub = k.put(shift(TOWER_HUB.x, 0.0, TOWER_HUB.z))
+    k.look = MARBLE
+    k.lathe([v2(4.8, 0.0), v2(4.8, 0.17), v2(4.45, 0.17), v2(4.45, 0.34), v2(4.1, 0.34), v2(4.1, 0.51), v2(0.0, 0.51)], 72)
+    k.look = GOLD
+    for q in [(4.8f32, 0.17f32), (4.45, 0.34), (4.1, 0.51)] { k.lathe([v2(q.0 + 0.012, q.1 - 0.05), v2(q.0 + 0.022, q.1 - 0.02), v2(q.0 + 0.010, q.1 + 0.008), v2(q.0 - 0.05, q.1 + 0.008)], 72) }
+    let up = k.put(turn_x(-PI * 0.5))
+    k.toothed_ring(116, 3.58, 0.51, 0.55, 0.0)
+    k.at = up
+    k.look = PLASTER
+    k.dye = NAVY
+    k.floor_ring(2.55, 3.30, 0.518)
+    k.dye = 0
+    k.look = GOLD
+    k.floor_ring(2.49, 2.55, 0.522)
+    k.floor_ring(3.30, 3.36, 0.522)
+    k.at = hub
+    for i in 0..32 {
+        let a = f(i) / 32.0 * TAU
+        let b = k.put(flat_by_hub(a, 2.925, 0.520))
+        k.look = GILT
+        k.star_plate(0.0, 0.0, if i % 4 == 0 { 0.27 } else if i % 2 == 0 { 0.15 } else { 0.07 }, if i % 4 == 0 { 8 } else { 4 }, 0.015)
+        k.at = b
+    }
+}
+
+/// The top of the platform, turned so that the tube points out through the open side of the dome.
+fn under_tube() -> Xf { shift(TOWER_HUB.x, 0.51, TOWER_HUB.z).then(turn_y(0.349)) }
+/// Where the tube hangs, looking up.
+fn tube_place() -> Xf { under_tube().then(shift(0.0, TUBE_AXIS_UP, 0.0)).then(turn_z(TUBE_LEAN)) }
+/// Where the big handwheel and the driving clock stand on the platform.
+fn handwheel_place() -> Xf { shift(1.83, 0.0, 1.70).then(turn_y(0.25)) }
+fn drive_clock_place() -> Xf { shift(-1.85, 0.0, 1.95).then(turn_y(0.40)) }
+
+/// Where the star globe, the owl's perch and the pin of the comet stand.
+const STAR_GLOBE: V3 = V3 { x: 7.7, y: 0.0, z: -3.6 }
+const STAR_GLOBE_R: f32 = 0.92
+fn left_desk() -> Xf { shift(-9.70, 0.0, 9.60).then(turn_y(0.95)) }
+fn right_desk() -> Xf { shift(9.75, 0.0, -9.25).then(turn_y(0.55)) }
+fn owl_place() -> Xf { shift(-5.35, 0.0, 5.75).then(turn_y(0.62)) }
+fn comet_place() -> Xf { shift(TOWER_HUB.x, TOWER_EAVES + DOME_CROWN + DOME_THICK + 1.40, TOWER_HUB.z) }
+
+/// A slender brass lamp post with three glass globes in a ring.
+fn Kit.three_globes(mut k: Kit, x: f32, z: f32) {
+    let back = k.put(shift(x, 0.0, z).then(turn_y(0.4)))
+    k.look = GOLD
+    k.lathe([v2(0.26, 0.0), v2(0.26, 0.05), v2(0.16, 0.10), v2(0.07, 0.22), v2(0.045, 0.40), v2(0.045, 1.00), v2(0.085, 1.06), v2(0.045, 1.12), v2(0.035, 2.05), v2(0.075, 2.12), v2(0.03, 2.20), v2(0.03, 2.62)], 16)
+    for i in 0..3 {
+        let a = f(i) / 3.0 * TAU + PI * 0.5
+        let d = v3(cos(a), 0.0, sin(a))
+        k.look = GOLD
+        k.tube(curve([v3(0.0, 1.92, 0.0), d.mul(0.20).add(v3(0.0, 1.86, 0.0)), d.mul(0.34).add(v3(0.0, 1.98, 0.0)), d.mul(0.34).add(v3(0.0, 2.10, 0.0))], 5), [0.022], 6)
+        k.turned(d.x * 0.34, 2.10, d.z * 0.34, [v2(0.02, 0.0), v2(0.085, 0.03), v2(0.075, 0.06)], 12)
+        k.look = LAMP_GLASS
+        k.ball(d.mul(0.34).add(v3(0.0, 2.26, 0.0)), v3(0.135, 0.135, 0.135), 12)
+    }
+    k.lamp(v3(0.0, 2.24, 0.0), 1.8, 0.30, 6.0, v3(1.0, 0.64, 0.26))
+    k.look = GILT
+    let b = k.put(shift(0.0, 2.72, 0.0).then(turn_y(0.385)))
+    k.star_plate(0.0, 0.0, 0.17, 8, 0.03)
+    k.at = b
+    k.at = back
+}
+
+/// A round rug: a copper sun on night blue, a ring of red scallops and a gold hem.
+fn Kit.sun_rug(mut k: Kit, r: f32) {
+    let back = k.put(shift(0.0, 0.042, 0.0).then(turn_x(-PI * 0.5)))
+    k.look = CLOTH
+    k.wheel(0.0, 0.0, 0.0, 0.0, r * 0.62, 1, [NAVY], 0.0)
+    k.wheel(0.0, 0.0, 0.0, r * 0.62, r * 0.66, 1, [AMBER], 0.0)
+    k.wheel(0.0, 0.0, 0.0, r * 0.66, r * 0.90, 28, [TERRACOTTA, RUST], 0.0)
+    k.wheel(0.0, 0.0, 0.0, r * 0.90, r * 0.94, 1, [AMBER], 0.0)
+    k.wheel(0.0, 0.0, 0.0, r * 0.94, r, 1, [NAVY], 0.0)
+    for i in 0..16 {
+        let a = f(i) / 16.0 * TAU
+        let d = v2(cos(a), sin(a))
+        let s = v2(-d.y, d.x)
+        let long = r * if i % 2 == 0 { 0.57 } else { 0.42 }
+        k.dye = if i % 2 == 0 { AMBER } else { ORANGE }
+        k.flat([v3(d.x * r * 0.16, d.y * r * 0.16, 0.007), v3(d.x * r * 0.27 + s.x * r * 0.045, d.y * r * 0.27 + s.y * r * 0.045, 0.007), v3(d.x * long, d.y * long, 0.007), v3(d.x * r * 0.27 - s.x * r * 0.045, d.y * r * 0.27 - s.y * r * 0.045, 0.007)])
+    }
+    k.wheel(0.0, 0.0, 0.009, 0.0, r * 0.14, 1, [AMBER], 0.0)
+    for i in 0..96 { let a = f(i) / 96.0 * TAU; k.mark([v3(cos(a) * r, sin(a) * r, 0.002), v3(cos(a + 0.012) * (r + 0.07), sin(a + 0.012) * (r + 0.07), 0.0)], 1.4, 7) }
+    k.dye = 0
+    k.at = back
+}
+
+/// A star of sixteen points in blue and white marble, in a ring of enamel and brass, let into the floor.
+fn Kit.wind_rose(mut k: Kit, r: f32) {
+    k.look = PLASTER
+    k.dye = NAVY
+    k.floor_ring(r * 0.84, r, 0.030)
+    k.dye = 0
+    k.look = GOLD
+    k.floor_ring(r * 0.80, r * 0.84, 0.034)
+    k.floor_ring(r, r * 1.035, 0.034)
+    for i in 0..32 { let a = f(i) / 32.0 * TAU; k.mark([v3(sin(a) * r * 0.86, 0.036, cos(a) * r * 0.86), v3(sin(a) * r * if i % 4 == 0 { 0.985 } else { 0.92 }, 0.036, cos(a) * r * if i % 4 == 0 { 0.985 } else { 0.92 })], if i % 4 == 0 { 2.4 } else { 1.5 }, 3) }
+    for pass in 0..2 {
+        let long = if pass == 0 { r * 0.60 } else { r * 0.80 }
+        for i in 0..8 {
+            let a = (f(i) + if pass == 0 { 0.5 } else { 0.0 }) / 8.0 * TAU
+            let y = 0.026 + 0.010 * f(pass)
+            let tip = v3(sin(a) * long, y, cos(a) * long)
+            for s in [1.0f32, -1.0] {
+                let b = a + s * PI / 8.0
+                k.look = PLASTER
+                k.dye = if s > 0.0 { NAVY } else if pass == 0 { SALMON } else { SKYBLUE }
+                k.flat([v3(0.0, y, 0.0), v3(sin(b) * r * 0.26, y, cos(b) * r * 0.26), tip])
+            }
+        }
+    }
+    k.dye = 0
+}
+
+/// What stands about on the star map: the globe, two desks, a sundial, a small telescope, lamps and the owl.
+fn Kit.sky_furniture(mut k: Kit) {
+    let g = k.put(shift(STAR_GLOBE.x, STAR_GLOBE.y, STAR_GLOBE.z))
+    k.sphere_stand(STAR_GLOBE_R)
+    k.at = g
+    let a = k.put(left_desk())
+    k.sun_rug(1.86)
+    k.star_desk(0)
+    k.at = a
+    let b = k.put(right_desk())
+    k.sun_rug(1.86)
+    k.star_desk(1)
+    k.at = b
+    // Lamps over the piers of the vaults below, and one behind each desk.
+    for q in [(-11.3f32, 6.3f32), (-3.86, 11.25), (3.86, 11.25), (6.3, -11.3), (11.25, -3.86), (11.25, 3.86)] { k.three_globes(q.0, q.1) }
+    // Ferns in blue pots by the doors of the turrets.
+    for q in [(-7.78f32, 4.62f32), (-9.56, 6.40), (6.40, -9.56), (4.62, -7.78)] { k.fern(q.0, 0.0, q.1, 0.80, NAVY) }
+    // The front corner: a rose of the winds with the sundial on it.
+    let c = k.put(shift(9.2, 0.0, 9.2))
+    k.wind_rose(2.02)
+    k.sundial()
+    k.at = c
+    let d = k.put(shift(10.5, 0.0, 0.0).then(turn_y(2.2)))
+    k.telescope(0.95)
+    k.at = d
+    // A bench to look at the stars from.
+    let e = k.put(shift(0.0, 0.0, 10.75).then(scale(1.0, 0.87, 1.0)))
+    k.bench(2.3)
+    k.cushion(-0.52, 0.41, 0.0, 0.86, 0.44, DEEP_GREEN)
+    k.cushion(0.52, 0.41, 0.0, 0.86, 0.44, DEEP_GREEN)
+    k.at = e
+    let o = k.put(owl_place())
+    k.owl_perch()
+    k.at = o
+    let p = k.put(comet_place())
+    k.look = GOLD
+    k.lathe([v2(0.86, -1.60), v2(0.86, -1.48), v2(0.60, -1.40), v2(0.30, -1.26), v2(0.13, -1.05), v2(0.10, -0.78), v2(0.24, -0.62), v2(0.27, -0.52), v2(0.22, -0.40), v2(0.08, -0.28), v2(0.05, 0.02)], 24)
+    k.at = p
+}
+
+/// The room as it stands still, its colors, and the list of what moves in it.
+pub fn observatory() -> Room {
+    let k = Kit.new(90)
+    k.clock_vaults()
+    k.star_floor()
+    k.turning_platform()
+    k.tower_wall()
+    k.star_dome()
+    k.painted_sky()
+    k.star_walk()
+    k.wall_things()
+    k.gate_turrets()
+
+    k.at = under_tube()
+    k.great_mount()
+    k.at = under_tube().then(handwheel_place())
+    k.wheel_post()
+    k.at = under_tube().then(drive_clock_place())
+    k.drive_clock()
+    // The tube is too large to be drawn over and over, so it does not move.
+    k.at = tube_place()
+    k.great_tube()
+    k.at = under_tube().then(shift(-2.95, 0.0, 0.0))
+    k.observer_seat()
+    k.at = Xf {}
+    k.sky_furniture()
+
+    let looks = all_looks()
+    let paints = dyes()
+    observatory_paints(mut looks, mut paints)
+    let day = Daylight { lamps: k.lamps.clone(), skylight: v3(0.60, 0.66, 0.86) }
+    let moves: Vec<Moving> = []
+    let list = cogs()
+    for i in 0..list.len() { moves.push(Moving { name: "wheel${i}", frames: 24, at: slab_side(list[i].side).point(v3(list[i].x, CLOCK_FLOOR, COG_DEPTH)) }) }
+    moves.push(Moving { name: "pendulum", frames: 16, hold: 2, at: slab_side(0).point(v3(PENDULUM_PIN.x, CLOCK_FLOOR, PENDULUM_PIN.z)) })
+    moves.push(Moving { name: "escape wheel", frames: 16, hold: 2, at: slab_side(0).point(v3(PENDULUM_PIN.x, CLOCK_FLOOR, PENDULUM_PIN.z - 0.2)) })
+    moves.push(Moving { name: "balance", frames: 24, at: slab_side(1).point(v3(HEART_WHEEL.x, CLOCK_FLOOR, HEART_WHEEL.z)) })
+    moves.push(Moving { name: "handwheel", frames: 24, hold: 2, at: under_tube().then(handwheel_place()).point(v3(0.0, 0.0, 0.20)) })
+    moves.push(Moving { name: "governor", frames: 12, at: under_tube().then(drive_clock_place()).point(v3(0.0, 0.0, 0.0)) })
+    moves.push(Moving { name: "cage", frames: 24, at: slab_side(1).point(v3(PINION_SPOT.x, CLOCK_FLOOR, PINION_SPOT.z)) })
+    moves.push(Moving { name: "star globe", frames: 48, hold: 2, at: STAR_GLOBE })
+    moves.push(Moving { name: "owl", frames: 16, hold: 2, at: owl_place().o, ppm: 180.0 })
+    moves.push(Moving { name: "comet", frames: 24, hold: 2, at: TOWER_HUB })
+    moves.push(Moving { name: "star circle", frames: 24, hold: 3, at: under_tube().point(v3(0.0, 0.0, 1.32)) })
+    moves.push(Moving { name: "lens", frames: 20, hold: 3, at: TOWER_HUB, ppm: 120.0 })
+    for i in 0..TWINKLES.len() { moves.push(Moving { name: "star${i}", frames: 16, hold: 3, at: TOWER_HUB }) }
+    Room { kit: k, looks, paints, day, hand: Hand { cross: 8, lines: 0.80 }, tint: Tint {}, left: 18.6, right: 18.6, top: 18.4, bottom: 16.4, moves }
+}
+
+/// Whatever turns, swings or blinks in the observatory, as it is at `t` of its loop.
+pub fn observatory_move(mut k: Kit, i: u64, t: f32) {
+    let wheels = cogs().len()
+    if i < wheels { k.great_wheel(i, t); return }
+    let beat = sin(t * TAU)
+    match i - wheels {
+        0 => { k.at = slab_side(0).then(shift(PENDULUM_PIN.x, PENDULUM_PIN.y, PENDULUM_PIN.z)); k.pendulum(beat * 0.20) }
+        1 => {
+            // It slips on by half a tooth each time the pendulum passes the middle.
+            k.at = slab_side(0).then(shift(PENDULUM_PIN.x, PENDULUM_PIN.y - 1.10, PENDULUM_PIN.z - 0.20))
+            k.escape_wheel(0.80, -0.5 * (step(0.0, 0.2, t) + step(0.5, 0.7, t)) * TAU / f(ESCAPE_TEETH))
+        }
+        2 => { k.at = slab_side(1).then(shift(HEART_WHEEL.x, HEART_WHEEL.y, HEART_WHEEL.z)); k.balance_wheel(1.02, beat * 1.5) }
+        3 => { k.at = under_tube().then(handwheel_place()).then(shift(0.0, 1.12, 0.22)); k.hand_wheel(0.42, -t * TAU) }
+        4 => { k.at = under_tube().then(drive_clock_place()).then(shift(0.0, 1.30, 0.0)); k.governor(t * PI) }
+        5 => {
+            // Eight bars to the thirty-six teeth of the wheel, which passes four of them in a loop.
+            k.at = slab_side(1).then(shift(PINION_SPOT.x, PINION_SPOT.y, PINION_SPOT.z))
+            k.cage_pinion(t * f(TEETH_A_LOOP) / f(PINION_BARS) * TAU)
+        }
+        6 => { k.at = shift(STAR_GLOBE.x, STAR_GLOBE.y, STAR_GLOBE.z).then(sphere_seat()); k.star_sphere(STAR_GLOBE_R, -t * PI * 0.5) }
+        7 => {
+            // It looks to one side, then to the other, and blinks on the way.
+            k.at = owl_place()
+            let way = 0.85 * (step(0.10, 0.22, t) - step(0.40, 0.52, t)) - 0.65 * (step(0.40, 0.52, t) - step(0.80, 0.92, t))
+            k.owl_head(way, abs(t - 0.315) < 0.035 || abs(t - 0.690) < 0.035)
+        }
+        8 => { k.at = comet_place(); k.comet_vane(0.30 * beat + 0.10 * sin(t * TAU * 2.0)) }
+        // A quarter turn brings every spoke and every mark on another.
+        9 => { k.at = under_tube(); k.star_circle(-t * PI * 0.5) }
+        10 => { k.at = tube_place(); k.lens_gleam(t) }
+        _ => k.twinkle(i - wheels - 11, t)
+    }
+}
+
+/// Copper and brass against indigo, with pale blue marble and peach walls.
+pub fn observatory_paints(mut looks: Vec<Look>, mut paints: Vec<V3>) {
+    repaint(mut looks, STONE, v3(0.95, 0.90, 0.82))
+    repaint(mut looks, CARVED, v3(0.97, 0.94, 0.88))
+    repaint(mut looks, KERB, v3(0.90, 0.91, 0.92))
+    let copper = v3(0.93, 0.31, 0.07)
+    let glow = v3(0.16, 0.36, 0.30)
+    looks[GOLD.to_u64()] = Look { pale: 0.92, wash: v3(0.98, 0.62, 0.13), most: 0.46, ember: v3(0.10, 0.30, 0.34), ..looks[GOLD.to_u64()] }
+    looks[NEW_COPPER.to_u64()] = Look { pale: 0.92, rough: 0.03, wash: copper, pitch: 8.0, ink: 7, most: 0.50, ember: glow }
+    looks[NEW_COPPER_SHEETS.to_u64()] = Look { line: 1.35, rough: 0.04, pale: 0.92, motley: 0.5, wash: copper, pitch: 9.0, ink: 7, most: 0.56, ember: glow }
+    looks[NEW_COPPER_SCALES.to_u64()] = Look { lay: .Scale, w: 0.62, h: 0.52, rough: 0.05, pale: 0.92, motley: 0.35, wash: copper, pitch: 9.0, ink: 7, most: 0.56, ember: glow }
+    looks[NIGHT_ENAMEL.to_u64()] = Look { pale: 0.80, rough: 0.0, wash: v3(0.17, 0.25, 0.60), pitch: 8.0, ink: 8, most: 0.60 }
+    looks[IRON.to_u64()] = Look { edge: 8, pale: 0.34, wash: v3(0.36, 0.45, 0.78), ..looks[IRON.to_u64()] }
+    looks[LINING.to_u64()] = Look { pale: 0.66, rough: 0.0, wash: v3(0.16, 0.22, 0.52), pitch: 9.0, ink: 8, most: 0.62 }
+    looks[RINGS.to_u64()] = Look { lay: .Rings, w: 1.6, h: 1.05, pale: 0.97, bevel: 0.025, rough: 0.05, pitch: 10.5, motley: 0.2, wash: v3(0.80, 0.90, 0.97), pair: 33, ink: 8 }
+    looks[GLASS_RED.to_u64()] = Look { lay: .Lead, w: 0.30, h: 0.42, bevel: 0.0, pale: 0.9, glow: 1.3, clear: true, wash: v3(0.60, 0.83, 0.97) }
+    repaint(mut looks, WOOD, v3(0.80, 0.46, 0.26))
+    repaint(mut looks, FUR, v3(0.72, 0.46, 0.26))
+    repaint(mut looks, DOWN, v3(0.97, 0.88, 0.72))
+    paints[SALMON.to_u64()] = v3(0.99, 0.80, 0.66)
+    paints[IVORY.to_u64()] = v3(0.94, 0.97, 0.98)
+    paints[NAVY.to_u64()] = v3(0.17, 0.23, 0.54)
+}

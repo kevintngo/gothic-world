@@ -1,0 +1,79 @@
+/// The water garden on a warm afternoon.
+namespace city
+
+/// A place on the grass of the island.
+fn on_isle(x: f32, z: f32) -> V3 { v3(x, garden_isle().at(x, z), z) }
+
+fn garden_folk() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(200)
+    // Two in the boat; `garden_move` draws them, so they come first.
+    let _ = s.dress(gentleman(3, WINE, MUSTARD, CREAM))
+    let _ = s.dress(lady(12, WHITE, YELLOW))
+    s.part(0, BOAT.o, 16, 3, 180.0)
+
+    // On top of the bridge.
+    let top = deck(0.75, WALK, 1.35, 0.5)
+    let she = s.dress(lady(20, YELLOW, WHITE))
+    s.busy(she, v3(5.05, top, 0.38), 0.25, [(Doing { act: .Chat, hold: .Parasol, dye: TEAL }, 12, 2, 2), (Doing { act: .Stand, hold: .Parasol, dye: TEAL }, 12, 3, 1)])
+    let he = s.dress(gentleman(6, NAVY, CREAM, SAND))
+    s.stay(he, v3(5.80, top - 0.03, 0.40), -0.30, doing(.Listen), 12, 3)
+
+    // Under the tree: a story for two children.
+    let teller = s.dress(lady(9, TEAL, CREAM))
+    s.stay(teller, on_isle(0.10, -0.65).add(v3(0.0, -0.02, 0.0)), 0.80, Doing { act: .Read, dye: CRIMSON, high: 0.21 }, 16, 3)
+    let one = s.dress(girl(5, ORANGE, WHITE))
+    s.stay(one, on_isle(-1.05, 0.95), 1.55, Doing { act: .Sit, high: 0.05 }, 12, 3)
+    let two = s.dress(boy(7, CREAM, COBALT))
+    s.stay(two, on_isle(-0.30, 1.35), 2.35, Doing { act: .Sit, high: 0.05, side: -1.0 }, 12, 3)
+
+    // On a stepping stone, with crumbs for the fish.
+    let kid = s.dress(hatted(girl(10, CRIMSON, WHITE), .Straw, SAND, CRIMSON))
+    s.stay(kid, v3(-4.95, 0.18, 6.05), 0.75, Doing { act: .Feed }, 16, 2)
+
+    // The landing: music on the stairs, and those who listen.
+    let flute = s.dress(gentleman(15, COBALT, YELLOW, WHITE))
+    s.stay(flute, v3(-10.45, 0.33, 10.10), 0.70, Doing { act: .Flute, high: 0.27, far: 1.0 }, 12, 2)
+    let ear = s.dress(hatted(lady(6, LILAC, WHITE), .Wide, LILAC, WHITE))
+    s.stay(ear, v3(-10.05, 0.33, 11.65), 2.0, doing(.Fan), 12, 2)
+    let dog = Doing { act: .Dog, dye: CHESTNUT, gait: 0.0, side: -1.0 }
+    s.rest(dog, v3(-9.10, 0.33, 11.30), -1.9, 12, 2)
+
+    // The long terrace: somebody learned, deep in thought, and a girl with flowers.
+    let monk = s.dress(scholar(3, NAVY, CREAM))
+    s.tour(monk, HIGH, holding(.Stroll, .Books, CRIMSON), [go_to(-10.80, 5.9), go_to(-10.80, -10.80), stop_for(8.6, -10.80, 0.75, holding(.Stand, .Books, CRIMSON), 12, 4, 2), go_to(-10.80, -10.80)])
+    let posy_ = s.dress(hatted(maid(5, ROSE, WINE, WHITE), .Straw, SAND, ROSE))
+    s.tour(posy_, HIGH, holding(.Stroll, .Flowers, YELLOW), [go_to(-0.6, -9.1), stop_for(2.1, -9.1, 0.6, holding(.Stand, .Flowers, YELLOW), 12, 3, 2), go_to(-0.6, -9.1), stop_for(-7.0, -9.4, 0.8, holding(.Stand, .Flowers, YELLOW), 12, 3, 1)])
+
+    // The walk on the right: a gardener, a boy with a rod, a painter of water lilies.
+    let gardener = s.dress(hatted(workman(4, DEEP_GREEN, UMBER, SAND), .Straw, SAND, DEEP_GREEN))
+    s.stay(gardener, v3(10.62, WALK, -4.35), 1.75, Doing { act: .Water, dye: CRIMSON }, 12, 2)
+    let fisher = s.dress(boy(6, WHITE, RUST))
+    s.stay(fisher, v3(9.50, 0.02, -6.30), -1.35, Doing { act: .Fish, high: 0.50, far: 0.0, gait: 0.0 }, 16, 3)
+    let brush = s.dress(hatted(gentleman(10, OCHRE, WHITE, UMBER), .Beret, CRIMSON, 0))
+    s.stay(brush, v3(9.75, HIGH, -9.15), -1.10, Doing { act: .Paint, dye: ROSE, hold: .Easel }, 16, 2)
+    // Down the steps from the terrace.
+    let guest_ = s.dress(lady(15, EMERALD, CREAM))
+    s.tour(guest_, WALK, holding(.Stroll, .Parasol, CORAL), [go_to(10.35, -3.2), go_to(10.45, -6.9), go_to(10.35, -3.2), stop_for(10.95, 0.9, 0.7, holding(.Stand, .Parasol, CORAL), 12, 3, 2)])
+
+    // Swans, ducks and fish.
+    let swan_ = Doing { act: .Swan }
+    s.glide(swan_, [v3(3.4, 0.0, 10.6), v3(6.6, 0.0, 10.7), v3(9.4, 0.0, 9.0), v3(9.6, 0.0, 6.6), v3(8.8, 0.0, 9.4), v3(5.0, 0.0, 11.0)], 420, 14, 6)
+    s.glide(swan_, [v3(-1.6, 0.0, 5.4), v3(1.6, 0.0, 4.6), v3(4.6, 0.0, 2.9), v3(7.6, 0.0, 2.7), v3(4.4, 0.0, 3.7), v3(1.4, 0.0, 6.0)], 400, 13, 6)
+    for i in 0..3 { s.glide(Doing { act: .Duck, dye: OCHRE, side: if i == 1 { -1.0 } else { 1.0 } }, [v3(-5.4, 0.0, -0.2 + 0.4 * f(i)), v3(-6.6 + 0.3 * f(i), 0.0, 2.6), v3(-5.9, 0.0, 6.2 - 0.5 * f(i)), v3(-7.0, 0.0, 4.0), v3(-6.6, 0.0, 0.6)], 260, 16, 6) }
+    let ponds: [(f32, f32, u32); 5] = [(-3.3, 7.8, SCARLET), (-2.5, 8.4, ORANGE), (-2.0, 7.3, SCARLET), (4.6, 6.9, ORANGE), (6.6, 6.2, SCARLET)]
+    for i in 0..5 {
+        let p = ponds[i]
+        let r: f32 = 0.80 + 0.12 * f(i % 3)
+        let a = f(i) * 1.3
+        let ring = if i % 2 == 0 { [v3(p.0 + r * cos(a), 0.0, p.1 + r * sin(a)), v3(p.0 - r * 0.8 * sin(a), 0.0, p.1 + r * 0.9 * cos(a)), v3(p.0 - r * cos(a), 0.0, p.1 - r * sin(a)), v3(p.0 + r * 0.9 * sin(a), 0.0, p.1 - r * 0.8 * cos(a))] }
+            else { [v3(p.0 + r * 0.9 * sin(a), 0.0, p.1 - r * 0.8 * cos(a)), v3(p.0 - r * cos(a), 0.0, p.1 - r * sin(a)), v3(p.0 - r * 0.8 * sin(a), 0.0, p.1 + r * 0.9 * cos(a)), v3(p.0 + r * cos(a), 0.0, p.1 + r * sin(a))] }
+        s.glide(Doing { act: .Koi, dye: p.2 }, ring, 120 + 12 * i, 10, 6)
+    }
+    // Butterflies and doves.
+    s.glide(Doing { act: .Moth, dye: YELLOW }, [v3(-3.0, 2.2, 3.4), v3(-1.0, 1.6, 3.0), v3(-0.2, 2.4, 1.8), v3(-2.0, 1.9, 2.0)], 96, 24, 4)
+    s.glide(Doing { act: .Moth, dye: YELLOW }, [v3(10.4, 2.1, 3.1), v3(11.5, 1.7, 2.6), v3(10.8, 2.5, 1.4), v3(9.9, 1.9, 2.2)], 84, 21, 4)
+    let o = EYE.mul(-9.0)
+    s.glide(Doing { act: .Dove }, [o.go(RIGHT, 9.0).go(UP, 11.6), o.go(RIGHT, 13.6).go(UP, 9.6), o.go(RIGHT, 10.6).go(UP, 7.6), o.go(RIGHT, 6.4).go(UP, 9.2)], 88, 10, 8)
+    s.glide(Doing { act: .Dove }, [o.go(RIGHT, -7.2).go(UP, 10.4), o.go(RIGHT, -11.6).go(UP, 11.6), o.go(RIGHT, -13.4).go(UP, 8.8), o.go(RIGHT, -9.2).go(UP, 7.8)], 92, 10, 8)
+    s
+}

@@ -1,0 +1,161 @@
+/// The market street: crooked timbered houses crowd down from a clock tower to a square full of stalls.
+namespace city
+
+pub fn market() -> Room needs { std.tasks.Tasks } {
+    let k = Kit.new(23)
+    k.cellars()
+    k.look = COBBLES
+    k.ground(-12.0, -12.0, 12.0, 12.0, 0.0)
+
+    let tower = k.put(gate())
+    k.gate_tower(1.6, IVORY, IVORY)
+    k.at = tower
+
+    // The sunny row, looking toward +z.
+    let right = k.put(shift(0.0, 0.0, -7.2))
+    for h in [
+        (-1.95f32, Timbered { w: 3.75, floors: 2, story: 2.1, rise: 3.7, wall: MUSTARD, flower: CRIMSON, windows: 2, style: 0, seed: 3, lean: -0.012, bow: 0.4, tilt: 0.010, door: PLUM, roof: ROOF }, 3u32),
+        (1.90, Timbered { w: 3.65, floors: 3, story: 2.05, rise: 4.0, wall: IVORY, flower: ORANGE, windows: 3, style: 4, seed: 4, lean: 0.022, bow: -0.5, tilt: -0.014, right: false, beam: WINE, door: TEAL, roof: GLAZED }, 8),
+        (5.75, Timbered { w: 3.75, floors: 2, rise: 3.7, wall: SALMON, flower: WHITE, windows: 2, style: 3, seed: 5, lean: -0.030, bow: 0.4, tilt: 0.012, shutter: TEAL, door: PLUM, roof: SLATES }, 5),
+        (9.80, Timbered { w: 4.0, floors: 1, rise: 3.9, wall: IVORY, flower: CRIMSON, windows: 2, style: 2, seed: 6, lean: 0.015, bow: 0.3, tilt: -0.010, flank: true, right: false, door: TEAL, roof: GLAZED_TWO }, 4),
+    ] {
+        let b = k.put(shift(h.0, 0.0, 0.0))
+        k.timbered(h.1)
+        k.sign(if h.1.right { -h.1.w * 0.5 + 0.16 } else { h.1.w * 0.5 - 0.16 }, 2.42, h.2, if h.2 % 2 == 0 { PLUM } else { TEAL })
+        k.at = b
+    }
+    k.at = right
+    // The other row, looking toward +x.
+    let left = k.put(shift(-7.2, 0.0, 0.0).then(turn_y(PI * 0.5)))
+    for h in [
+        (0.60f32, Timbered { w: 3.75, floors: 2, story: 2.1, rise: 3.7, wall: IVORY, flower: YELLOW, windows: 3, style: 2, seed: 8, lean: 0.018, bow: -0.4, tilt: 0.010, seen: -1.0, door: TEAL, roof: SLATES }, 7u32),
+        (-3.25, Timbered { w: 3.75, floors: 2, story: 2.0, rise: 3.8, wall: MUSTARD, flower: CRIMSON, windows: 2, style: 1, seed: 9, lean: -0.025, bow: 0.4, tilt: -0.012, seen: -1.0, right: false, beam: WINE, door: PLUM, roof: GLAZED }, 6),
+        (-7.15, Timbered { w: 3.8, floors: 1, rise: 3.6, wall: SALMON, flower: WHITE, windows: 2, style: 3, seed: 10, lean: 0.018, bow: 0.3, tilt: 0.010, seen: -1.0, flank: true, door: TEAL, roof: ROOF }, 5),
+    ] {
+        let b = k.put(shift(h.0, 0.0, 0.0))
+        k.timbered(h.1)
+        k.sign(if h.1.right { -h.1.w * 0.5 + 0.16 } else { h.1.w * 0.5 - 0.16 }, 2.42, h.2, if h.2 % 2 == 0 { TEAL } else { PLUM })
+        k.at = b
+    }
+    k.at = left
+    // Creeper gone red on the sunny end wall.
+    let vine = k.put(shift(-10.0, 0.0, 9.10))
+    k.climber(-1.9, 0.9, 4.4, 5, [CRIMSON, SCARLET, ORANGE, WINE, RUST], WHITE, 0.0)
+    k.at = vine
+
+    // The square: a carousel in the middle, stalls around it.
+    let round = k.put(shift(4.2, 0.0, 3.9))
+    k.carousel()
+    k.at = round
+    let s1 = k.put(shift(0.45, 0.0, -3.25))
+    k.fruit_stall(2.9, MUSTARD, IVORY, 5)
+    k.at = s1
+    let s2 = k.put(shift(3.95, 0.0, -3.35).then(turn_y(-0.05)))
+    k.bread_stall(2.9, PLUM, IVORY)
+    k.at = s2
+    let s3 = k.put(shift(7.15, 0.0, -3.20).then(turn_y(0.06)))
+    k.cloth_stall(2.8, TEAL, IVORY)
+    k.at = s3
+    let s4 = k.put(shift(-3.55, 0.0, 1.55).then(turn_y(PI * 0.5 + 0.05)))
+    k.pot_stall(2.7, ORANGE, IVORY, 9)
+    k.at = s4
+    let s5 = k.put(shift(-3.45, 0.0, 5.25).then(turn_y(PI * 0.5 - 0.06)))
+    k.lantern_stall(2.7, PLUM, MUSTARD)
+    k.at = s5
+
+    k.golden_tree(10.95, -2.35, 5.9, 2.0, [YELLOW, AMBER, YELLOW, MUSTARD, ORANGE, ORANGE], 31)
+    k.round_bench(10.75, -2.35, 0.86)
+    k.litter(10.3, 0.01, -1.4, 1.9, 60, 0.12, [YELLOW, AMBER, ORANGE, MUSTARD])
+
+    let show = k.put(shift(10.35, 0.0, 7.0))
+    k.puppet_theater()
+    k.at = show
+    k.plank_bench(10.3, 8.75, 0.03, 1.8, CRIMSON)
+    k.plank_bench(10.4, 9.7, -0.04, 2.0, MUSTARD)
+    k.plank_bench(10.25, 10.65, 0.02, 2.1, TEAL)
+
+    let cart = k.put(shift(-0.7, 0.0, 9.6).then(turn_y(0.42)))
+    k.hand_cart(TEAL)
+    let d = dice(17)
+    for i in 0..15 { let a = f(i); k.pumpkin(-0.72 + 0.36 * f(i % 5) + d.sway(0.04), 0.72 + 0.17 * f(i / 10), -0.28 + 0.52 * f((i / 5) % 2) + d.sway(0.04), d.span(0.15, 0.22), a, d.pick([ORANGE, ORANGE, MUSTARD, RUST, SAND])) }
+    k.at = cart
+    k.pumpkin_heap(1.9, 10.5, 0.85, 13, 44)
+    k.straw_bale(-2.7, 0.0, 10.7, 0.5, 5)
+    k.straw_bale(-3.6, 0.0, 10.3, 0.2, 6)
+    k.straw_bale(-3.1, 0.46, 10.5, 0.75, 7)
+    k.sleeping_cat(-3.1, 0.90, 10.5, 1.15, 0.35)
+
+    let fl = k.put(shift(10.4, 0.0, 1.55).then(turn_y(1.05)))
+    k.flower_cart(ORANGE, IVORY, [CRIMSON, YELLOW, WHITE, ORANGE, ROSE], 21)
+    k.at = fl
+
+    // The inn's tables on the sunny side.
+    for q in [(-10.4f32, 10.75f32, MUSTARD), (-8.2, 10.55, CRIMSON), (-6.0, 10.8, TEAL)] {
+        k.tavern_table(q.0, q.1, q.2)
+        for i in 0..3 { let a = f(i) * TAU / 3.0 + q.0; k.stool(q.0 + cos(a) * 0.98, 0.0, q.1 + sin(a) * 0.98, 0.46, if i % 2 == 0 { PLUM } else { ORANGE }) }
+    }
+    k.lamp_post(-4.6, 0.0, 11.3, 3.1, 0.5, 1.8)
+    k.lamp_post(-1.9, 0.0, -1.2, 3.1, 0.8, 1.6)
+    k.lamp_post(7.0, 0.0, 11.1, 3.1, 0.5, 1.6)
+    k.lamp_post(11.3, 0.0, 4.4, 3.1, 2.4, 1.6)
+
+    k.barrel(-1.35, 0.0, -3.5, 1.0)
+    k.barrel(-1.75, 0.0, -3.0, 0.9)
+    k.sack(2.2, 0.0, -2.75, 0.9, 0.4, SAND)
+    k.crate(5.65, 0.0, -3.1, 0.62, 0.5, 0.2)
+    k.crate(-3.2, 0.0, 3.35, 0.62, 0.55, 0.3)
+
+    // Flags from the top of the carousel to the houses all around.
+    let top = v3(4.2, 6.75, 3.9)
+    let flags: [u32; 5] = [MUSTARD, PLUM, IVORY, ORANGE, TEAL]
+    for q in [(v3(0.2, 6.5, -6.55), 0.9f32, 1u32), (v3(7.6, 6.4, -6.6), 0.9, 2), (v3(-6.55, 6.4, 1.4), 1.0, 3), (v3(-6.6, 4.7, 8.6), 1.1, 4), (v3(-4.6, 3.3, 11.3), 0.9, 5)] { k.bunting(top, q.0, q.1, flags, q.2) }
+    k.festoon(v3(-7.4, 3.9, 9.2), v3(-4.6, 3.1, 11.3), 0.35)
+
+    let looks = all_looks()
+    let paints = dyes()
+    market_paints(mut looks, mut paints)
+    let day = Daylight { lamps: k.lamps.clone() }
+    let moves: Vec<Moving> = [
+        Moving { name: "carousel", frames: 48, hold: 2, at: v3(4.2, 0.43, 3.9), ppm: 112.0 }
+        Moving { name: "puppets", frames: 36, hold: 2, at: v3(10.35, 0.0, 7.0), ppm: 180.0 }
+        Moving { name: "clock", frames: 48, hold: 2, at: gate().point(v3(0.0, 0.0, 2.3)) }
+    ]
+    let tint = Tint { shade: v3(0.21, 0.33, 0.19), deep: v3(0.33, 0.49, 0.31) }
+    Room { kit: k, looks, paints, day, hand: Hand { cross: 10, lines: 0.80 }, tint, left: 18.6, right: 18.6, top: 31.0, bottom: 15.6, moves }
+}
+
+/// Where the gate tower stands. Its front looks along its own z, 2.25 m from its middle.
+fn gate() -> Xf { shift(-8.1, 0.0, -8.95).then(turn_y(0.44)) }
+
+/// The carousel, the puppets and the hands of the clock.
+fn market_move(mut k: Kit, i: u64, t: f32, stage: Stage) needs { std.tasks.Tasks } {
+    if i == 0 {
+        k.at = shift(4.2, 0.0, 3.9)
+        k.carousel_ride(t * PI, t, stage)
+    } else if i == 1 {
+        k.at = shift(10.35, 0.0, 7.0)
+        k.puppets(t)
+    } else {
+        k.at = gate().then(shift(0.0, 0.0, 2.30))
+        k.star_hands(0.0, 10.45, 1.32, t)
+    }
+}
+
+/// Plum, mustard, pumpkin and brick.
+pub fn market_paints(mut looks: Vec<Look>, mut paints: Vec<V3>) {
+    repaint(mut looks, STONE, v3(0.95, 0.87, 0.73))
+    repaint(mut looks, KERB, v3(0.92, 0.84, 0.74))
+    repaint(mut looks, COBBLES, v3(0.92, 0.82, 0.73))
+    looks[COBBLES.to_u64()] = Look { pale: 0.93, bevel: 0.05, rough: 0.08, ..looks[COBBLES.to_u64()] }
+    repaint(mut looks, CARVED, v3(0.97, 0.91, 0.80))
+    let plum = v3(0.46, 0.27, 0.42)
+    for i in [SLATES, SPIRE] { repaint(mut looks, i, plum); looks[i.to_u64()] = Look { ink: 12, ..looks[i.to_u64()] } }
+    repaint(mut looks, ROOF, v3(0.82, 0.43, 0.25))
+    paints[MUSTARD.to_u64()] = v3(0.95, 0.72, 0.30)
+    paints[SALMON.to_u64()] = v3(0.98, 0.70, 0.48)
+    paints[ORANGE.to_u64()] = v3(0.95, 0.50, 0.17)
+    paints[TEAL.to_u64()] = v3(0.17, 0.42, 0.44)
+    paints[PLUM.to_u64()] = v3(0.44, 0.23, 0.38)
+    paints[WINE.to_u64()] = v3(0.46, 0.17, 0.17)
+    paints[RUST.to_u64()] = v3(0.80, 0.40, 0.20)
+}

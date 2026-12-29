@@ -1,0 +1,91 @@
+/// The library on a bright morning: readers, a lesson at the orrery, and books that will not stay on their shelves.
+namespace city
+
+fn library_folk() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(300)
+    // The long table by the window.
+    let clerk = s.dress(scholar(2, CRIMSON, CREAM))
+    s.stay(clerk, v3(-7.30, 0.0, 7.45), 0.06, Doing { act: .Write, high: 0.49, far: 0.92 }, 16, 2)
+    let lady_ = s.dress(lady(9, YELLOW, WHITE))
+    s.stay(lady_, v3(-5.60, 0.0, 7.45), -0.05, Doing { act: .Read, dye: TEAL, high: 0.49 }, 16, 3)
+    let puzzled = s.dress(gentleman(7, EMERALD, MUSTARD, SAND))
+    s.stay(puzzled, v3(-3.90, 0.0, 7.45), 0.10, Doing { act: .Ponder, high: 0.49, far: 0.92 }, 16, 3)
+    let talker = s.dress(gentleman(13, ORANGE, CREAM, SAND))
+    s.stay(talker, v3(-4.60, 0.0, 9.85), PI + 0.12, Doing { act: .Talk, high: 0.49 }, 12, 3)
+    // The other one.
+    let copyist = s.dress(lady(14, CRIMSON, YELLOW))
+    s.stay(copyist, v3(8.05, 0.0, -1.70), PI * 0.5, Doing { act: .Write, high: 0.49, far: 0.92 }, 16, 2)
+    let old = s.dress(scholar(4, TEAL, WHITE))
+    s.stay(old, v3(8.05, 0.0, -5.10), PI * 0.5 - 0.1, Doing { act: .Read, dye: CRIMSON, high: 0.49 }, 16, 3)
+
+    // Armchairs, a story and a cat.
+    let grandpa = s.dress(gentleman(8, WINE, SAND, UMBER))
+    s.stay(grandpa, v3(5.05, 0.0, 7.55), 1.05, Doing { act: .Read, dye: NAVY, high: 0.56 }, 16, 3)
+    let aunt = s.dress(lady(22, SKYBLUE, WHITE))
+    s.stay(aunt, v3(7.87, 0.0, 6.97), -0.45, Doing { act: .Sip, high: 0.56 }, 16, 3)
+    let little = s.dress(girl(3, SCARLET, WHITE))
+    s.stay(little, v3(5.55, 0.0, 9.95), 1.15, Doing { act: .Read, dye: EMERALD, high: 0.05 }, 16, 3)
+
+    // Everything there is to know about the planets.
+    let master = s.dress(scholar(5, DEEP_GREEN, YELLOW))
+    s.busy(master, v3(-2.55, 0.0, 3.55), 1.25, [(doing(.Point), 12, 2, 2), (doing(.Chat), 12, 2, 2)])
+    let one = s.dress(boy(4, WHITE, CRIMSON))
+    s.stay(one, v3(-1.30, 0.0, 4.55), -2.45, doing(.Listen), 12, 3)
+    let two = s.dress(girl(8, SKYBLUE, WHITE))
+    s.stay(two, v3(-0.35, 0.0, 5.05), -2.25, doing(.Stand), 12, 3)
+    let three = s.dress(boy(11, YELLOW, NAVY))
+    s.stay(three, v3(-2.10, 0.0, 5.10), 2.95, doing(.Clap), 12, 2)
+
+    // The world, and the sky.
+    let sailor = s.dress(gentleman(16, NAVY, YELLOW, WHITE))
+    s.stay(sailor, v3(8.75, 0.0, 3.45), 1.75, doing(.Point), 12, 3)
+    let guest = s.dress(hatted(lady(19, WHITE, CRIMSON), .Wide, CREAM, CRIMSON))
+    s.stay(guest, v3(11.15, 0.0, 1.55), -0.40, doing(.Fan), 12, 2)
+    let stargazer = s.dress(scholar(6, ORANGE, NAVY))
+    s.stay(stargazer, v3(-8.45, 0.0, 6.62), -1.90, Doing { act: .Peer, far: 1.22 }, 12, 3)
+
+    // Round the orrery, arm in arm.
+    let he = s.dress(gentleman(10, TEAL, WHITE, SAND))
+    let c = v2(1.2, 1.0)
+    let r: f32 = 5.75
+    s.tour(he, 0.0, holding(.Stroll, .Cane, UMBER), [go_to(c.x + r * sin(f(i) / 10.0 * TAU), c.y + r * cos(f(i) / 10.0 * TAU)) for i in 0..10])
+    let she = s.dress(lady(26, ROSE, WHITE))
+    s.beside(she, 0.60, doing(.Stroll), doing(.Listen))
+    // The page of the house, always in a hurry.
+    let page = s.dress(workman(14, CRIMSON, NAVY, NAVY))
+    s.tour(page, 0.0, holding(.Stroll, .Books, CRIMSON), [go_to(-4.6, -8.6), go_to(-8.3, -6.2), stop_for(-9.9, -4.4, -1.57, doing(.Point), 12, 2, 2), go_to(-8.4, -1.4), stop_for(-9.9, 1.2, 0.8, holding(.Stand, .Books, CRIMSON), 12, 3, 1), go_to(-8.2, -3.4), go_to(-4.4, -6.9), go_to(-0.2, -8.4), stop_for(2.6, -9.9, PI, doing(.Point), 12, 2, 2), go_to(-0.4, -9.2)])
+
+    // Somebody who has found what she came for.
+    let happy = s.dress(hatted(lady(33, LILAC, CREAM), .Bonnet, CREAM, LILAC))
+    s.tour(happy, 0.0, holding(.Stroll, .Books, SCARLET), [go_to(-1.6, 8.9), go_to(2.9, 11.0), go_to(10.0, 10.9), stop_for(10.9, 6.6, -0.2, holding(.Stand, .Books, SCARLET), 12, 3, 1), go_to(9.9, 11.0), go_to(2.9, 11.2)])
+
+    // The gallery.
+    let keeper = s.dress(scholar(1, PLUM, YELLOW))
+    s.tour(keeper, 3.80, holding(.Stroll, .Books, TEAL), [go_to(2.0, -10.25), stop_for(5.4, -10.35, PI, doing(.Point), 12, 2, 2), stop_for(10.6, -10.35, PI, doing(.Point), 12, 2, 1), go_to(6.0, -10.15), stop_for(0.3, -10.2, 0.45, holding(.Stand, .Books, TEAL), 12, 3, 2)])
+    let high = s.dress(lady(29, ORANGE, WHITE))
+    s.stay(high, v3(8.30, 3.80, -9.88), 0.25, holding(.Chat, .Books, NAVY), 12, 2)
+    let climber = s.dress(workman(17, MUSTARD, UMBER, UMBER))
+    s.stay(climber, v3(4.32, 1.02, -10.18), PI, doing(.Point), 12, 3)
+    let a: f32 = PI * 0.52
+    let on_step = s.dress(lady(31, EMERALD, WHITE))
+    s.stay(on_step, v3(-2.2 + cos(a) * 0.98, 3.80 * (a / (PI * 1.5) + 0.03), -8.08 + sin(a) * 0.98), 0.9, holding(.Stand, .Books, CRIMSON), 12, 3)
+
+    s.rest(Doing { act: .Owl, gait: 0.0 }, v3(1.10, 4.80, -9.54), 0.45, 24, 3)
+    s.tour(0, 0.0, Doing { act: .Cat, dye: GRAPHITE }, [go_to(0.4, 9.6), go_to(-0.8, 11.0), stop_for(-9.0, 11.3, 1.2, Doing { act: .Cat, dye: GRAPHITE, gait: 0.0 }, 16, 3, 2), go_to(-1.4, 11.2), stop_for(3.4, 10.8, 0.2, Doing { act: .Cat, dye: GRAPHITE, gait: 0.0 }, 16, 3, 2)])
+
+    // Books on the wing: some circle over the shelves, two have come down to look at the planets.
+    let o = EYE.mul(-13.0)
+    let flock: [(f32, f32, f32, f32, u32, f32); 6] = [(8.6, 13.6, 2.6, 1.3, TEAL, 1.60), (11.4, 14.6, 2.2, 1.4, CRIMSON, 1.75), (13.6, 12.6, 1.9, 1.2, COBALT, 1.45), (10.2, 12.0, 2.4, 1.1, EMERALD, 1.35), (6.4, 15.6, 1.8, 1.0, WINE, 1.50), (12.8, 16.2, 1.6, 0.9, SCARLET, 1.25)]
+    for i in 0..flock.len() {
+        let q = flock[i]
+        let m: f32 = if i % 2 == 0 { 1.0 } else { -1.0 }
+        let way: Vec<V3> = []
+        for j in 0..6 { let u = (f(j) / 6.0 + 0.13 * f(i)) * TAU; way.push(o.go(RIGHT, q.0 + q.2 * cos(u * m)).go(UP, q.1 + q.3 * sin(u * m)).go(EYE, -1.5 * sin(u))) }
+        s.glide(Doing { act: .Tome, dye: q.4, high: q.5 }, way, 108 + 12 * i, 9 + i, 6)
+    }
+    for i in 0..2 {
+        let m = f(i) * PI
+        s.glide(Doing { act: .Tome, dye: if i == 0 { SCARLET } else { TEAL }, high: 1.05 }, [v3(1.2 + 4.6 * cos(m + f(j) / 8.0 * TAU), 6.3 + 0.7 * sin(f(j) / 8.0 * TAU * 2.0 + m), 1.0 + 4.6 * sin(m + f(j) / 8.0 * TAU)) for j in 0..8], 168, 14, 6)
+    }
+    s
+}

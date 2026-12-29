@@ -1,0 +1,478 @@
+/// The court of the guardian: a winged figure of white marble lifting a star, on a rose-red plinth
+/// in the middle of a sunburst of paving. Two loggias with starry blue walls open onto it.
+namespace city
+
+/// The eight-sided plinth. On every side a deep blue niche holds a golden star under a budded gable; shafts stand at
+/// the corners, leaves run along the foot and under the top, and a frieze of four-leaved openings goes round.
+fn Kit.plinth(mut k: Kit, y0: f32, y1: f32) {
+    let look = k.look
+    let dye = k.dye
+    let up = y1 - y0 - 3.22
+    let a: f32 = 0.9239
+    k.look = MARBLE
+    k.dye = 0
+    k.lathe([v2(2.82, y0), v2(2.82, y0 + 0.20), v2(2.66, y0 + 0.30), v2(2.50, y0 + 0.36), v2(2.44, y0 + 0.50), v2(2.54, y0 + 0.53), v2(2.54, y0 + 0.60), v2(2.36, y0 + 0.64)], 8)
+    k.look = PLASTER
+    k.dye = LAPIS
+    k.lathe([v2(2.42, y0 + 2.46 + up), v2(2.42, y0 + 2.86 + up)], 8)
+    k.dye = 0
+    k.look = MARBLE
+    k.lathe([v2(2.34, y0 + 2.42 + up), v2(2.50, y0 + 2.44 + up), v2(2.50, y0 + 2.50 + up), v2(2.42, y0 + 2.51 + up)], 8)
+    k.lathe([v2(2.42, y0 + 2.80 + up), v2(2.50, y0 + 2.82 + up), v2(2.50, y0 + 2.88 + up), v2(2.44, y0 + 2.90 + up), v2(2.54, y0 + 3.00 + up), v2(2.76, y0 + 3.06 + up), v2(2.82, y0 + 3.10 + up), v2(2.82, y1), v2(0.0, y1)], 8)
+    for i in 0..8 {
+        // Sides nobody can see stay plain.
+        let turn = f(i) * PI / 4.0
+        if v3(sin(turn), 0.0, cos(turn)).dot(EYE) > 0.05 { continue }
+        let back = k.put(turn_y(turn).then(shift(0.0, y0, 2.34 * a)))
+        k.look = PLASTER
+        k.dye = TERRACOTTA
+        k.plate([v2(0.90, 0.60), v2(0.90, 2.46 + up), v2(-0.90, 2.46 + up), v2(-0.90, 0.60)], [opening(0.0, 0.70, 0.55, 0.72, 1.6, 10)], -0.30, 0.0)
+        k.dye = LAPIS
+        k.box(-0.70, 0.60, -0.36, 0.70, 2.46 + up, -0.30)
+        k.dye = 0
+        // Frame, cusps and gable.
+        k.look = MARBLE
+        k.roll(opening(0.0, 0.70, 0.57, 0.72, 1.6, 10), 0.0, 0.055, false)
+        k.bar([v2(q.x, 1.42 + q.y) for q in arch(0.68, 1.52, 10)], 0.0, 0.07, 0.08, false)
+        k.foil(0.0, 1.62, 0.50, 3, -0.14, 0.055, PI * 0.5)
+        k.box(-0.62, 0.62, -0.02, 0.62, 0.71, 0.10)
+        k.bar([v2(0.80, 1.52), v2(0.0, 2.74 + up), v2(-0.80, 1.52)], 0.02, 0.08, 0.11, false)
+        k.look = GILT
+        k.buds(v3(0.83, 1.55, 0.08), v3(0.03, 2.76 + up, 0.08), v3(0.83, 0.55, 0.15), 0.21, 0.12)
+        k.buds(v3(-0.83, 1.55, 0.08), v3(-0.03, 2.76 + up, 0.08), v3(-0.83, 0.55, 0.15), 0.21, 0.12)
+        k.finial(0.0, 2.78 + up, 0.10, 0.27)
+        k.star_plate(0.0, 2.42 + up * 0.5, 0.085, 6, 0.012)
+        let s = k.put(shift(0.0, 1.36, -0.285))
+        k.star_plate(0.0, 0.0, 0.40, 8, 0.055)
+        for q in [(-0.36f32, 0.36f32, 0.055f32), (0.37, 0.28, 0.065), (-0.33, -0.44, 0.07), (0.30, -0.48, 0.05), (0.02, -0.56, 0.04), (-0.12, 0.56, 0.045), (0.20, 0.52, 0.04)] { k.star_plate(q.0, q.1, q.2, 5, 0.008) }
+        k.at = s
+        // The frieze.
+        let z = (2.42 - 2.34) * a
+        for j in 0..5 {
+            let x = (f(j) - 2.0) * 0.335
+            if j == 2 { continue }
+            k.bar(ring2(x, 2.66 + up, 0.128, 18), z, 0.030, 0.045, true)
+            k.foil(x, 2.66 + up, 0.108, 4, z, 0.030, 0.785)
+        }
+        k.look = MARBLE
+        for j in 0..9 { k.bud(v3((f(j) - 4.0) * 0.215, 2.93 + up, 0.20), v3(0.0, 0.25, 1.0).norm(), 0.17) }
+        for j in 0..9 { k.bud(v3((f(j) - 4.0) * 0.225, 0.37, 0.13), v3(0.0, 0.45, 1.0).norm(), 0.17) }
+        k.at = back
+    }
+    for i in 0..8 {
+        let turn = (f(i) + 0.5) * PI / 4.0
+        if v3(sin(turn), 0.0, cos(turn)).dot(EYE) > 0.45 { continue }
+        let c = k.put(turn_y(turn).then(shift(0.0, y0, 2.40)))
+        k.look = MARBLE
+        k.dye = 0
+        k.turned(0.0, 0.60, 0.0, [v2(0.16, 0.0), v2(0.16, 0.07), v2(0.12, 0.11), v2(0.125, 0.15), v2(0.090, 0.20), v2(0.085, 0.78), v2(0.125, 0.82), v2(0.125, 0.88), v2(0.085, 0.92), v2(0.082, 1.46), v2(0.115, 1.50), v2(0.090, 1.55), v2(0.110, 1.64), v2(0.185, 1.84)], 14)
+        for j in 0..7 { let b = (f(j) - 3.0) * 0.52; k.bud(v3(sin(b) * 0.10, 2.24, cos(b) * 0.10), v3(sin(b), 0.6, cos(b)).norm(), 0.13) }
+        k.look = GILT
+        k.turned(0.0, 0.60, 0.0, [v2(0.10, 0.815), v2(0.135, 0.83), v2(0.135, 0.87), v2(0.10, 0.885)], 14)
+        k.star_plate(0.0, 2.66 + up, 0.12, 8, 0.02)
+        k.at = c
+    }
+    k.look = look
+    k.dye = dye
+}
+
+/// A flat star with a raised middle, in the x, y plane.
+pub fn Kit.star_plate(mut k: Kit, x: f32, y: f32, r: f32, n: u64, thick: f32) {
+    for i in 0..n {
+        let a = f(i) / f(n) * TAU + PI * 0.5
+        let b = PI / f(n)
+        let tip = v3(x + cos(a) * r, y + sin(a) * r, 0.004)
+        let l = v3(x + cos(a + b) * r * 0.42, y + sin(a + b) * r * 0.42, 0.004)
+        let s = v3(x + cos(a - b) * r * 0.42, y + sin(a - b) * r * 0.42, 0.004)
+        let m = v3(x, y, thick * 2.0)
+        k.flat([m, tip, l])
+        k.flat([m, s, tip])
+    }
+}
+
+/// A round relief in blue and white with a wreath of leaves and lemons, on a wall facing +z.
+fn Kit.wreath(mut k: Kit, x: f32, y: f32, z: f32, r: f32) {
+    let look = k.look
+    let dye = k.dye
+    let back = k.put(shift(x, y, z).then(turn_x(PI * 0.5)))
+    k.look = PLASTER
+    k.dye = LAPIS
+    k.lathe([v2(r * 0.80, 0.0), v2(r * 0.80, 0.05), v2(0.0, 0.05)], 28)
+    k.look = MARBLE
+    k.dye = 0
+    k.lathe([v2(r * 0.76, 0.05), v2(r * 0.80, 0.085), v2(r * 0.86, 0.05)], 28)
+    k.at = back
+    let b = k.put(shift(x, y, z + 0.055))
+    k.star_plate(0.0, 0.0, r * 0.60, 6, 0.03)
+    k.at = b
+    let d = dice((x * 31.0 + 900.0).to_u32())
+    for i in 0..34 {
+        let a = f(i) / 34.0 * TAU
+        let p = v3(x + cos(a) * r, y + sin(a) * r, z + 0.06)
+        let t = v3(-sin(a), cos(a), 0.0)
+        k.look = LEAF
+        k.dye = d.pick([GREEN, SAGE, DEEP_GREEN])
+        for s in [1.0f32, -1.0] { k.leaf(p, t.add(v3(cos(a), sin(a), 0.0).mul(0.8 * s)).add(v3(0.0, 0.0, 0.25)).norm(), v3(0.0, 0.0, 1.0), 0.17, 0.085) }
+        if i % 4 == 0 { k.look = PLASTER; k.dye = LEMON; k.ball(p.add(v3(0.0, 0.0, 0.05)), v3(0.055, 0.055, 0.055), 8) }
+    }
+    k.look = look
+    k.dye = dye
+}
+
+const SPAN: f32 = 3.1
+
+/// A covered walk. Local x runs along it, the back wall stands at z = 0 and the court lies at +z.
+fn Kit.loggia(mut k: Kit, x0: f32, bays: u64, seed: u32) {
+    let deep: f32 = 2.7
+    let spring: f32 = 2.35
+    let half: f32 = 1.25
+    let sharp: f32 = 1.35
+    let top: f32 = 4.72
+    let x1 = x0 + SPAN * f(bays)
+    let d = dice(seed)
+    k.dye = 0
+    k.look = KERB
+    k.box(x0, 0.0, 0.0, x1, 0.15, deep + 0.62)
+    k.look = TILES
+    k.flat([v3(x0, 0.156, deep + 0.32), v3(x1, 0.156, deep + 0.32), v3(x1, 0.156, 0.3), v3(x0, 0.156, 0.3)])
+    // The painted sky on the back wall.
+    k.look = PLASTER
+    k.dye = LAPIS
+    k.box(x0, 0.15, 0.0, x1, 5.7, 0.32)
+    k.dye = 0
+    for i in 0..bays * 9 {
+        let back = k.put(shift(x0 + SPAN * (f(i) + d.roll()) / 9.0, d.span(0.80, 2.1), 0.325))
+        k.look = GOLD
+        k.star_plate(0.0, 0.0, d.span(0.07, 0.15), if i % 3 == 0 { 8 } else { 5 }, 0.012)
+        k.at = back
+    }
+    for i in 0..bays {
+        let c = x0 + SPAN * (f(i) + 0.5)
+        k.look = PLASTER
+        k.dye = SALMON
+        let shape: Vec<V2> = [v2(c + SPAN * 0.5, spring), v2(c + SPAN * 0.5, top), v2(c - SPAN * 0.5, top), v2(c - SPAN * 0.5, spring)]
+        let bow = arch(half, sharp, 10)
+        for j in 0..bow.len() { let q = bow[bow.len() - 1 - j]; shape.push(v2(c + q.x, spring + q.y)) }
+        k.prism(shape, deep - 0.2, deep + 0.2)
+        k.look = MARBLE
+        k.dye = 0
+        k.roll([v2(c + q.x, spring + q.y) for q in arch(half + 0.03, sharp, 10)], deep + 0.2, 0.07, false)
+        k.bar([v2(c + q.x, spring + q.y) for q in arch(half + 0.21, sharp, 10)], deep + 0.2, 0.10, 0.09, false)
+        // Inside: a bench and a lantern on a chain.
+        let b = k.put(shift(c, 0.15, 0.72))
+        k.bench(2.1)
+        k.at = b
+        let l = k.put(shift(c, 3.75, deep * 0.55))
+        k.look = IRON
+        k.rod(v3(0.0, 0.0, 0.0), v3(0.0, 0.9, 0.0), 0.012, 4)
+        k.lantern(0.95, 2.6)
+        k.at = l
+    }
+    for i in 0..bays + 1 {
+        let x = x0 + SPAN * f(i)
+        k.look = MARBLE
+        k.dye = 0
+        // Twin columns on one foot, under one block.
+        k.block(x, 0.15, deep, 0.66, 0.16, 0.44)
+        for s in [1.0f32, -1.0] {
+            if (i == 0 && s < 0.0) || (i == bays && s > 0.0) { continue }
+            k.turned(x + 0.16 * s, 0.31, deep, [v2(0.145, 0.0), v2(0.145, 0.05), v2(0.10, 0.12), v2(0.10, 0.5), v2(0.088, 1.62), v2(0.115, 1.66), v2(0.095, 1.71), v2(0.115, 1.80), v2(0.165, 1.94)], 14)
+            for q in 0..6 { let a = f(q) * TAU / 6.0; k.bud(v3(x + 0.16 * s + cos(a) * 0.10, 2.10, deep + sin(a) * 0.10), v3(cos(a), 0.5, sin(a)).norm(), 0.11) }
+        }
+        k.block(x, 2.25, deep, 0.72, 0.13, 0.48)
+        if i > 0 && i < bays { k.wreath(x, 3.72, deep + 0.2, 0.34) }
+    }
+    // Frieze, cornice and roof.
+    k.look = PLASTER
+    k.dye = LAPIS
+    k.box(x0, 4.40, deep + 0.18, x1, 4.70, deep + 0.225)
+    k.dye = 0
+    k.look = GOLD
+    for i in 0..bays * 5 { k.ball(v3(x0 + SPAN * (f(i) + 0.5) / 5.0, 4.55, deep + 0.225), v3(0.055, 0.055, 0.03), 8) }
+    k.look = MARBLE
+    k.box(x0, top - 0.02, deep - 0.25, x1, top + 0.10, deep + 0.34)
+    k.box(x0, top + 0.10, deep - 0.25, x1, top + 0.20, deep + 0.48)
+    k.look = ROOF
+    k.tile_slope(v3(x0, top + 0.20, deep + 0.62), v3(x1, top + 0.20, deep + 0.62), v3(x1, 5.92, 0.20), v3(x0, 5.92, 0.20), 0.39)
+    k.look = MARBLE
+    k.box(x0, 5.70, -0.06, x1, 6.02, 0.34)
+    k.box(x0, 6.02, -0.12, x1, 6.12, 0.40)
+    for i in 0..bays { k.urn(x0 + SPAN * (f(i) + 0.5), 6.12, 0.14, 0.52, if i % 2 == 0 { YELLOW } else { LAVENDER }) }
+    k.look = MARBLE
+    k.cresting(x0, x1, 6.12, 0.14, 0.30)
+}
+
+/// A square pavilion under a blue dome with golden ribs. (x, z) is its middle; it opens toward +x and +z.
+fn Kit.pavilion(mut k: Kit, x: f32, z: f32) {
+    let w: f32 = 1.7
+    let back = k.put(shift(x, 0.0, z))
+    k.dye = 0
+    k.look = KERB
+    k.box(-w, 0.0, -w, w, 0.15, w)
+    k.look = PLASTER
+    k.dye = LAPIS
+    k.box(-w, 0.15, -w, w - 0.36, 5.0, 0.3 - w)
+    k.box(-w, 0.15, -w, 0.3 - w, 5.0, w - 0.36)
+    for q in 0..2 {
+        let side = k.put(if q == 0 { shift(0.0, 0.0, w) } else { shift(w, 0.0, 0.0).then(turn_y(PI * 0.5)) })
+        k.look = PLASTER
+        k.dye = SALMON
+        k.prism(door_wall(w, 5.0, 0.98, 2.5, 1.45), -0.34, 0.0)
+        k.look = MARBLE
+        k.dye = 0
+        k.roll(opening(0.0, 0.15, 1.02, 2.35, 1.45, 10), 0.0, 0.07, false)
+        k.bar([v2(q2.x, 2.5 + q2.y) for q2 in arch(1.20, 1.42, 10)], 0.0, 0.10, 0.09, false)
+        for s in [1.0f32, -1.0] {
+            k.box(w * s - 0.15, 0.0, -0.15, w * s + 0.15, 0.34, 0.13)
+            k.box(w * s - 0.10, 0.34, -0.10, w * s + 0.10, 4.72, 0.08)
+            k.box(1.2 * s - 0.13, 2.42, -0.10, 1.2 * s + 0.13, 2.56, 0.14)
+        }
+        k.look = GOLD
+        let t = k.put(shift(0.0, 4.36, 0.0))
+        k.star_plate(0.0, 0.0, 0.25, 8, 0.02)
+        k.at = t
+        k.at = side
+    }
+    k.shelf(-w, -w, w, w, 4.92, 0.26, 0.30)
+    k.look = PLASTER
+    k.dye = SALMON
+    k.lathe([v2(1.62, 5.15), v2(1.62, 5.56)], 8)
+    k.dye = 0
+    k.look = MARBLE
+    k.lathe([v2(1.62, 5.50), v2(1.76, 5.58), v2(1.76, 5.68), v2(1.50, 5.72)], 8)
+    // The dome swells a little before it closes to a point.
+    let prof: Vec<V2> = []
+    for i in 0..15 {
+        let t = f(i) / 14.0
+        let r = 1.50 * std.f32.pow(max(cos(t * PI * 0.5), 0.0), 0.72) * (1.0 + 0.10 * sin(t * PI) * (1.0 - t))
+        prof.push(v2(max(r, 0.05), 5.70 + 1.42 * sin(t * PI * 0.5) + 0.16 * t * t * t))
+    }
+    k.look = SPIRE
+    k.lathe(prof, 40)
+    k.look = GOLD
+    for i in 0..8 {
+        let a = (f(i) + 0.5) * PI / 4.0
+        k.tube([v3(cos(a) * (q.x + 0.015), q.y, sin(a) * (q.x + 0.015)) for q in prof], [0.042], 6)
+    }
+    k.turned(0.0, 7.22, 0.0, [v2(0.13, 0.0), v2(0.06, 0.08), v2(0.05, 0.14), v2(0.12, 0.24), v2(0.05, 0.34), v2(0.028, 0.42), v2(0.0, 0.62)], 12)
+    for s in [1.0f32, -1.0] { for t in [1.0f32, -1.0] {
+        k.look = MARBLE
+        k.block(1.66 * s, 5.22, 1.66 * t, 0.42, 0.40, 0.42)
+        k.urn(1.66 * s, 5.62, 1.66 * t, 0.60, LEMON)
+    } }
+    k.look = CARVED
+    for s in 0..2 {
+        let e = k.put(turn_y(f(s) * PI * 0.5))
+        k.parapet(-1.45, 1.45, 5.22, 1.70, 0.42)
+        k.at = e
+    }
+    k.flagpole(v3(0.0, 7.55, 0.0), 2.25, 3.4, 0.98, LEMON, LAPIS)
+    let l = k.put(shift(0.0, 4.3, 0.0))
+    k.look = IRON
+    k.rod(v3(0.0, 0.0, 0.0), v3(0.0, 0.7, 0.0), 0.012, 4)
+    k.lantern(1.2, 3.4)
+    k.at = l
+    k.at = back
+}
+
+/// A band of paving round the steps: blue ground, cream rays, gold points between.
+fn Kit.sun_band(mut k: Kit, r0: f32, r1: f32, n: u64) {
+    let look = k.look
+    let dye = k.dye
+    let y: f32 = 0.012
+    let _ = k.fresh()
+    k.look = PLASTER
+    k.dye = LAPIS
+    for i in 0..n * 2 {
+        let a = f(i) / f(n * 2) * TAU
+        let b = f(i + 1) / f(n * 2) * TAU
+        k.flat3(v3(cos(a) * r0, y, sin(a) * r0), v3(cos(b) * r1, y, sin(b) * r1), v3(cos(a) * r1, y, sin(a) * r1))
+        k.flat3(v3(cos(a) * r0, y, sin(a) * r0), v3(cos(b) * r0, y, sin(b) * r0), v3(cos(b) * r1, y, sin(b) * r1))
+    }
+    let w = r1 - r0
+    for i in 0..n {
+        let a = f(i) / f(n) * TAU
+        let h = PI / f(n)
+        k.look = MARBLE
+        k.dye = 0
+        k.flat([v3(cos(a - h) * r0, y + 0.008, sin(a - h) * r0), v3(cos(a + h) * r0, y + 0.008, sin(a + h) * r0), v3(cos(a) * (r1 - w * 0.10), y + 0.008, sin(a) * (r1 - w * 0.10))])
+        k.look = GOLD
+        let b = a + h
+        let m = r0 + w * 0.62
+        k.flat([v3(cos(b) * (m - w * 0.22), y + 0.008, sin(b) * (m - w * 0.22)), v3(cos(b + h * 0.22) * m, y + 0.008, sin(b + h * 0.22) * m), v3(cos(b) * (m + w * 0.26), y + 0.008, sin(b) * (m + w * 0.26)), v3(cos(b - h * 0.22) * m, y + 0.008, sin(b - h * 0.22) * m)])
+    }
+    k.look = MARBLE
+    k.dye = 0
+    for r in [r0 - 0.04, r1 + 0.05] {
+        let path: Vec<V3> = [v3(cos(f(i) / 72.0 * TAU) * r, 0.0, sin(f(i) / 72.0 * TAU) * r) for i in 0..72]
+        k.sweep(path, [v2(-0.08, 0.0), v2(-0.08, 0.03), v2(0.08, 0.03), v2(0.08, 0.0)], v3(0.0, 1.0, 0.0), true)
+    }
+    k.look = look
+    k.dye = dye
+}
+
+/// Where the guardian stands, and in her own measure where she holds up the star.
+fn guardian_place() -> Xf { shift(0.0, 3.7, 0.0).then(turn_y(0.40)).then(scale(1.2, 1.2, 1.2)) }
+const BEACON: V3 = V3 { x: 2.00, y: 10.72, z: 0.76 }
+
+/// The star shines: long and short rays take turns, running out from it.
+pub fn court_move(mut k: Kit, i: u64, t: f32) {
+    let c = guardian_place().point(BEACON).go(EYE, -0.6)
+    for q in 0..20 {
+        let a = (f(q) + 0.5) / 20.0 * TAU
+        let u = t + if q % 2 == 0 { 0.0 } else { 0.5 }
+        u = u - std.f32.floor(u)
+        let g = sin(u * PI)
+        if g < 0.12 { continue }
+        let d = RIGHT.mul(cos(a)).go(UP, sin(a))
+        let from = 1.42 + 0.34 * u
+        k.faint_mark([c.go(d, from), c.go(d, from + (if q % 2 == 0 { 0.95 } else { 0.62 }) * g)], 3.0 * (0.55 + 0.45 * g), 3, 0.55 + 0.45 * g)
+    }
+}
+
+pub fn court() -> Room needs { std.tasks.Tasks } {
+    let k = Kit.new(60)
+    k.look = RINGS
+    k.ground(-12.0, -12.0, 12.0, 12.0, 0.0)
+    k.island(YELLOW, 61, [])
+
+    // Two loggias, each ending in a domed pavilion; the back corner stays open to the sky.
+    let l = k.put(shift(-12.0, 0.0, 0.0).then(turn_y(PI * 0.5)))
+    k.loggia(-8.6, 3, 7)
+    k.look = MARBLE
+    k.box(0.85, 0.0, 0.10, 11.9, 0.34, 0.62)
+    k.parapet(1.0, 11.6, 0.34, 0.36, 0.86)
+    k.at = l
+    let r = k.put(shift(0.0, 0.0, -12.0))
+    k.loggia(-0.7, 3, 8)
+    k.look = MARBLE
+    k.box(-11.9, 0.0, 0.10, -0.85, 0.34, 0.62)
+    k.parapet(-11.6, -1.0, 0.34, 0.36, 0.86)
+    k.at = r
+    k.pavilion(-10.3, 10.3)
+    k.pavilion(10.3, -10.3)
+    for q in [v2(-11.6, -11.6), v2(-11.6, -6.1), v2(-6.1, -11.6)] {
+        k.look = MARBLE
+        k.block(q.x, 0.0, q.y, 0.72, 1.28, 0.72)
+        k.urn(q.x, 1.28, q.y, 1.0, YELLOW)
+    }
+    k.fruit_tree(-9.9, -3.3, 3.3, 0.95, LAPIS, LEMON, 11)
+    k.fruit_tree(-3.3, -9.9, 3.3, 0.95, LAPIS, LEMON, 12)
+    k.fruit_tree(-9.5, -8.6, 2.7, 0.80, TERRACOTTA, LEMON, 13)
+    k.fruit_tree(-8.0, 5.55, 2.9, 0.80, TERRACOTTA, LEMON, 14)
+    k.fruit_tree(5.55, -8.0, 2.9, 0.80, TERRACOTTA, LEMON, 15)
+
+    // Round steps, the band of rays, and flowers at the foot of the plinth.
+    k.look = MARBLE
+    k.dye = 0
+    for i in 0..3 {
+        let rad = 6.0 - 0.6 * f(i)
+        let y = 0.16 * f(i)
+        k.turned(0.0, 0.0, 0.0, [v2(rad - 0.04, y), v2(rad - 0.04, y + 0.10), v2(rad, y + 0.115), v2(rad, y + 0.15), v2(rad - 0.03, y + 0.16), v2(rad - 0.75, y + 0.16)], 72)
+    }
+    k.turned(0.0, 0.0, 0.0, [v2(4.3, 0.48), v2(0.0, 0.48)], 72)
+    k.sun_band(6.16, 7.42, 36)
+    let bed: Vec<V3> = [v3(cos(PI * 0.25 + 0.55 + (TAU - 1.10) * f(i) / 48.0) * 4.12, 0.48, sin(PI * 0.25 + 0.55 + (TAU - 1.10) * f(i) / 48.0) * 4.12) for i in 0..49]
+    k.sweep(bed, [v2(-0.10, 0.0), v2(-0.10, 0.22), v2(0.10, 0.22), v2(0.10, 0.0)], v3(0.0, 1.0, 0.0), false)
+    k.look = EARTH
+    for i in 0..48 {
+        let a = PI * 0.25 + 0.55 + (TAU - 1.10) * f(i) / 48.0
+        let b = PI * 0.25 + 0.55 + (TAU - 1.10) * f(i + 1) / 48.0
+        k.flat([v3(cos(a) * 2.6, 0.58, sin(a) * 2.6), v3(cos(b) * 2.6, 0.58, sin(b) * 2.6), v3(cos(b) * 4.05, 0.58, sin(b) * 4.05), v3(cos(a) * 4.05, 0.58, sin(a) * 4.05)])
+    }
+    let flowers: [u32; 5] = [YELLOW, LAVENDER, WHITE, LEMON, LAVENDER]
+    for i in 0..22 {
+        let a = PI * 0.25 + 0.68 + (TAU - 1.36) * f(i) / 21.0
+        let r2 = 3.42 + k.dice.sway(0.12)
+        k.bush(cos(a) * r2, 0.55, sin(a) * r2, k.dice.span(0.42, 0.54), k.dice.span(0.46, 0.72), [GREEN, SAGE, DEEP_GREEN, GREEN], flowers[i % 5], 16)
+    }
+    k.plinth(0.48, 3.7)
+    let s = k.put(guardian_place())
+    k.stamp_all(guardian(0.026))
+    k.beacon(BEACON, 0.70)
+    k.at = s
+
+    // What people have left for her.
+    for q in [(3.35f32, 1.95f32, 0.9f32), (2.75, 2.75, 0.4), (1.75, 3.45, -0.2), (3.85, 2.6, 1.4), (2.5, 3.75, 0.1)] { k.bouquet(q.0, 0.48, q.1, PI * 0.25 + q.2 + PI, if q.2 > 0.5 { YELLOW } else { LAVENDER }, WHITE) }
+    for q in [(3.05f32, 2.25f32, 0.34f32), (3.2, 2.05, 0.22), (2.9, 2.0, 0.44), (2.05, 3.05, 0.40), (2.25, 3.2, 0.24), (1.9, 3.25, 0.30), (3.5, 3.0, 0.20), (3.05, 3.5, 0.26)] { k.candle(q.0, 0.48, q.1, 0.055, q.2, 1.0) }
+
+    // Two lions look toward the way in.
+    for q in [(8.7f32, 4.0f32, 0.55f32, 3u32), (4.0, 8.7, 1.00, 5)] {
+        let b = k.put(shift(q.0, 0.0, q.1).then(turn_y(q.2)).then(scale(1.32, 1.32, 1.32)))
+        k.dye = 0
+        k.look = MARBLE
+        k.block(0.0, 0.0, -0.05, 1.50, 0.14, 2.05)
+        k.look = PLASTER
+        k.dye = TERRACOTTA
+        k.block(0.0, 0.14, -0.05, 1.28, 0.42, 1.82)
+        k.look = MARBLE
+        k.dye = 0
+        k.block(0.0, 0.56, -0.05, 1.46, 0.12, 2.0)
+        k.look = GILT
+        for w in 0..2 {
+            let t = k.put(if w == 0 { shift(0.0, 0.35, 0.865) } else { shift(0.645, 0.35, -0.05).then(turn_y(PI * 0.5)) })
+            for x in [-0.42f32, 0.0, 0.42] { k.star_plate(x, 0.0, if abs(x) < 0.1 { 0.17 } else { 0.09 }, 8, 0.02) }
+            k.at = t
+        }
+        let p = k.put(shift(0.0, 0.68, 0.05))
+        k.lion(SKIN, 0, q.3)
+        k.at = p
+        k.at = b
+    }
+    // Low balustrades along the open sides, with urns; the corner between them is the way in.
+    for q in 0..2 {
+        for part in [(-8.3f32, -4.7f32), (-3.9, -0.3), (0.5, 4.1)] {
+            let e = k.put(if q == 0 { shift(0.0, 0.0, 11.62) } else { shift(11.62, 0.0, 0.0).then(turn_y(PI * 0.5)) })
+            let x0 = if q == 0 { part.0 } else { -part.1 }
+            let x1 = if q == 0 { part.1 } else { -part.0 }
+            k.parapet(x0, x1, 0.0, 0.0, 0.74)
+            k.at = e
+        }
+        for x2 in [-8.7f32, -4.3, 0.1, 4.5] {
+            let e = k.put(if q == 0 { shift(x2, 0.0, 11.62) } else { shift(11.62, 0.0, x2) })
+            k.look = MARBLE
+            k.block(0.0, 0.0, 0.0, 0.62, 0.86, 0.62)
+            k.block(0.0, 0.86, 0.0, 0.74, 0.10, 0.74)
+            if x2 > 4.0 { k.lamp_post(0.0, 0.62, 0.0, 2.6, 2.4, 2.4) } else { k.urn(0.0, 0.96, 0.0, 0.80, if x2 < -4.0 { YELLOW } else { LAVENDER }) }
+            k.at = e
+        }
+    }
+
+    // A place to draw, a place to play, and flowers for sale.
+    let e = k.put(shift(-2.6, 0.0, 8.7).then(turn_y(0.25)))
+    k.easel(1.05)
+    k.stool(0.1, 0.0, 1.05, 0.56, LAPIS)
+    k.at = e
+    let e2 = k.put(shift(0.4, 0.0, 9.5).then(turn_y(0.5)))
+    k.easel(0.95)
+    k.stool(-0.1, 0.0, 1.0, 0.52, MUSTARD)
+    k.at = e2
+    let h = k.put(shift(9.7, 0.0, -0.4).then(turn_y(0.65)))
+    k.harp()
+    k.stool(-0.43, 0.0, 0.0, 0.56, TERRACOTTA)
+    k.at = h
+    k.music_stand(9.0, 0.95, 2.6)
+    let c = k.put(shift(9.4, 0.0, -4.3).then(turn_y(1.25)))
+    k.flower_cart(LEMON, IVORY, [YELLOW, LAVENDER, WHITE, CORAL, LEMON], 90)
+    k.at = c
+    for q in [(-5.7f32, 8.2f32, 0.10f32), (7.6, -5.0, 1.45)] {
+        let b = k.put(shift(q.0, 0.0, q.1).then(turn_y(q.2)))
+        k.look = CARVED
+        k.dye = 0
+        k.bench(2.1)
+        k.cushion(-0.55, 0.48, 0.0, 0.46, 0.42, LAPIS)
+        k.cushion(0.50, 0.48, 0.01, 0.44, 0.42, CORAL)
+        k.at = b
+    }
+
+    let looks = all_looks()
+    // Rose and burnt clay, blue domes, white marble, lemons.
+    repaint(mut looks, KERB, v3(0.94, 0.78, 0.67))
+    repaint(mut looks, CARVED, v3(0.97, 0.91, 0.84))
+    repaint(mut looks, SPIRE, v3(0.19, 0.36, 0.72))
+    looks[SPIRE.to_u64()] = Look { ink: 8, w: 0.30, h: 0.27, ..looks[SPIRE.to_u64()] }
+    looks[TILES.to_u64()] = Look { w: 0.62, h: 0.62, pair: TERRACOTTA, ink: 7, ..looks[TILES.to_u64()] }
+    let day = Daylight { lamps: k.lamps.clone() }
+    let tint = Tint { shade: v3(0.27, 0.38, 0.13), deep: v3(0.42, 0.52, 0.22) }
+    Room { kit: k, looks, paints: dyes(), day, hand: Hand { cross: 8 }, tint, left: 18.6, right: 18.6, top: 18.6, bottom: 13.0, moves: [Moving { name: "star", frames: 16, hold: 2, at: v3(2.3, 0.0, 0.0), ppm: 120.0 }] }
+}

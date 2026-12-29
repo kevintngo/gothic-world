@@ -1,0 +1,71 @@
+/// The glasshouse: tea among the palms, gardeners at work, and a macaw that likes to be looked at.
+namespace city
+
+fn glasshouse_folk() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(700)
+    // Tea for three, and the maid who brings it.
+    let one = s.dress(hatted(lady(8, WHITE, ROSE), .Wide, WHITE, ROSE))
+    s.stay(one, v3(7.28, 0.0, 7.28), 0.785, Doing { act: .Sip, high: 0.47 }, 16, 3)
+    let two = s.dress(lady(16, CORAL, WHITE))
+    s.stay(two, v3(8.70, 0.0, 7.30), -0.55, Doing { act: .Talk, high: 0.47, side: -1.0 }, 12, 2)
+    let three = s.dress(gentleman(9, SAND, TEAL, CREAM))
+    s.stay(three, v3(7.30, 0.0, 8.70), 2.0, Doing { act: .Talk, high: 0.47 }, 12, 3)
+    let server = s.dress(maid(3, DEEP_GREEN, WHITE, WHITE))
+    s.tour(server, 0.0, holding(.Stroll, .Tray, WHITE), [go_to(-3.6, 8.2), go_to(0.5, 11.3), go_to(5.2, 11.1), stop_for(6.9, 10.2, 2.3, holding(.Stand, .Tray, WHITE), 12, 3, 2), go_to(5.2, 11.1), go_to(0.5, 11.3), go_to(-3.6, 8.2), stop_for(-8.3, 9.7, 1.3, holding(.Stand, .Tray, WHITE), 12, 3, 1)])
+
+    // The long way round under the palms.
+    let he = s.dress(hatted(gentleman(5, CREAM, EMERALD, SAND), .Straw, SAND, EMERALD))
+    s.tour(he, 0.0, holding(.Stroll, .Cane, UMBER), [go_to(6.0, 0.8), go_to(4.35, 4.6), go_to(0.9, 5.9), go_to(-3.3, 4.0), go_to(-9.7, -3.9), go_to(-10.3, -8.0), go_to(-8.0, -10.3), go_to(-3.6, -9.6), go_to(4.3, -3.0)])
+    let she = s.dress(lady(12, ROSE, WHITE))
+    s.beside(she, -0.60, holding(.Stroll, .Parasol, WHITE), holding(.Listen, .Parasol, WHITE))
+
+    // On the benches.
+    let old = s.dress(hatted(gentleman(4, TEAL, SAND, GRAPHITE), .Top, GRAPHITE, TEAL))
+    s.stay(old, v3(-7.39, 0.0, 1.21), 1.90, Doing { act: .Talk, high: 0.45 }, 12, 3)
+    let wife = s.dress(hatted(lady(6, LAVENDER, CREAM), .Bonnet, CREAM, LAVENDER))
+    s.stay(wife, v3(-6.85, 0.0, 1.85), 2.05, Doing { act: .Talk, high: 0.45, side: -1.0 }, 12, 2)
+    let reader = s.dress(gentleman(12, OLIVE, ORANGE, SAND))
+    s.stay(reader, v3(1.85, 0.0, -6.85), -0.45, Doing { act: .Read, dye: CRIMSON, high: 0.45 }, 16, 3)
+    let queen = s.dress(lady(13, PINK, CREAM))
+    s.busy(queen, v3(8.92, 0.0, 0.23), 0.60, [(Doing { act: .Read, dye: EMERALD, high: 0.47 }, 16, 3, 2)])
+    s.rest(Doing { act: .Cat, dye: GRAPHITE, gait: 0.0 }, v3(9.85, 0.0, 1.25), 0.2, 16, 3)
+
+    // The macaw and its public.
+    let fan_ = s.dress(hatted(girl(4, ORANGE, WHITE), .Straw, SAND, ORANGE))
+    s.stay(fan_, v3(2.05, 0.0, 9.15), -0.35, doing(.Point), 12, 3)
+    let lad = s.dress(boy(5, WHITE, TEAL))
+    s.stay(lad, v3(2.70, 0.0, 10.05), -1.10, doing(.Clap), 12, 2)
+
+    // Work.
+    let gardener = s.dress(hatted(workman(6, EMERALD, UMBER, SAND), .Straw, SAND, EMERALD))
+    s.stay(gardener, v3(-8.20, 0.0, 7.05), 2.55, Doing { act: .Water, dye: TEAL }, 12, 2)
+    let digger = s.dress(workman(7, OCHRE, DEEP_GREEN, DEEP_GREEN))
+    s.stay(digger, v3(7.10, 0.0, -5.95), -1.35, Doing { act: .Plant, dye: PINK }, 16, 2)
+    let florist = s.dress(hatted(maid(9, PINK, EMERALD, WHITE), .Scarf, CORAL, CORAL))
+    s.stay(florist, v3(-3.05, 0.0, 9.80), -0.55, Doing { act: .Sell, hold: .Bloom, dye: CORAL }, 12, 2)
+    let expert = s.dress(scholar(5, DEEP_GREEN, CREAM))
+    s.stay(expert, v3(10.20, 0.0, -2.15), 2.75, Doing { act: .Peer, far: 1.42 }, 12, 3)
+    let potter = s.dress(hatted(workman(9, TEAL, SAND, SAND), .Straw, SAND, TEAL))
+    s.stay(potter, v3(8.50, 0.0, -10.55), 2.70, doing(.Folded), 12, 3)
+
+    // Up on the gallery.
+    let high = s.dress(lady(17, YELLOW, WHITE))
+    s.stay(high, v3(8.15, 3.30, -10.92), 0.20, doing(.Fan), 12, 2)
+    let guide = s.dress(gentleman(10, WINE, CREAM, SAND))
+    s.stay(guide, v3(7.35, 3.30, -10.95), -0.15, doing(.Point), 12, 3)
+
+    // A child by the pool, another with a hoop.
+    let dip = s.dress(boy(9, CORAL, NAVY))
+    s.stay(dip, v3(0.80, 0.0, 4.72), 0.35, Doing { act: .Sit, high: 0.50 }, 12, 3)
+    let kid = s.dress(girl(7, WHITE, EMERALD))
+    s.tour(kid, 0.0, holding(.Dash, .Hoop, CRIMSON), [go_to(7.3, 2.2), go_to(7.25, -2.2), go_to(8.4, -6.2), go_to(10.6, -7.2), go_to(10.7, -5.0), go_to(8.7, -2.6), go_to(7.95, 1.2), go_to(8.3, 3.6)])
+
+    // Butterflies.
+    let round_ = [(-7.5f32, 2.3f32, 4.8f32, ORANGE), (-9.0, 2.9, 3.0, SKYBLUE), (4.9, 2.2, -5.0, ORANGE), (6.2, 2.6, -7.4, YELLOW), (2.8, 1.7, 1.2, SKYBLUE), (10.6, 2.0, 10.8, YELLOW), (-2.4, 1.9, 1.6, ORANGE)]
+    for i in 0..round_.len() {
+        let q = round_[i]
+        let a = f(i) * 1.7
+        s.glide(Doing { act: .Moth, dye: q.3 }, [v3(q.0 + 0.9 * cos(a), q.1, q.2 + 0.9 * sin(a)), v3(q.0 - 0.7 * sin(a), q.1 + 0.55, q.2 + 0.7 * cos(a)), v3(q.0 - 0.8 * cos(a), q.1 - 0.35, q.2 - 0.8 * sin(a)), v3(q.0 + 0.8 * sin(a), q.1 + 0.25, q.2 - 0.8 * cos(a))], 84 + 9 * i, 21, 4)
+    }
+    s
+}

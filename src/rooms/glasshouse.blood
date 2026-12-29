@@ -1,0 +1,827 @@
+/// The glasshouse: a gothic palm house of cream iron and pale glass, cut open to show the jungle inside.
+/// Two glazed arcades run along the far sides and meet in an eight-sided apse under half a dome.
+namespace city
+
+/// Top of the stone plinth and of the arcade, how round the roof bends over it, and where that bend is cut off, in radians.
+const GLASS_PLINTH: f32 = 0.85
+const GLASS_EAVES: f32 = 6.1
+const ROOF_BEND: f32 = 4.4
+const ROOF_CUT: f32 = 0.80
+/// The apse: its middle, from there to a side, the length of a side, and the height of the dome above the eaves.
+const APSE_MID: f32 = -7.0
+const APSE_DEEP: f32 = 5.0
+const APSE_SIDE: f32 = 4.1421
+const APSE_RISE: f32 = 6.7
+
+/// The part of a dentless outline on the near side of a line: where `n.dot(p)` is no more than `d`.
+fn clip_outline(p: [V2], n: V2, d: f32) -> Vec<V2> {
+    let out: Vec<V2> = []
+    for i in 0..p.len() {
+        let a = p[i]
+        let b = p[(i + 1) % p.len()]
+        let da = n.dot(a) - d
+        let db = n.dot(b) - d
+        if da <= 0.0 { out.push(a) }
+        if da * db < 0.0 { out.push(a.lerp(b, da / (da - db))) }
+    }
+    out
+}
+
+/// One pane of clear glass: thin aqua, with two slanting streaks where the paper is left bare if `glint` is on it.
+/// `at` puts a point of the flat outline in its place, so a pane can also bend with a roof.
+fn Kit.glasshouse_pane(mut k: Kit, p: [V2], glint: f32, tone_: u32, at: V2 -> V3) {
+    let look = k.look
+    let dye = k.dye
+    k.look = PANE
+    let _ = k.fresh()
+    let n = v2(0.80, 0.60)
+    let edges_: [f32; 5] = [glint - 0.42, glint - 0.10, glint + 0.05, glint + 0.17, 1.0e6]
+    let from: f32 = -1.0e6
+    for i in 0..5 {
+        let part_ = clip_outline(clip_outline(p, n, edges_[i]), n.mul(-1.0), -from)
+        from = edges_[i]
+        k.dye = if i % 2 == 1 { WHITE } else { tone_ }
+        if part_.len() < 3 { continue }
+        for j in 1..part_.len() - 1 { k.flat3(at(part_[0]), at(part_[j]), at(part_[j + 1])) }
+    }
+    k.look = look
+    k.dye = dye
+}
+
+/// A dentless outline cut into panes by a grid, `x` and `y` being the places of its bars.
+fn Kit.panes_in_grid(mut k: Kit, p: [V2], x: [f32], y: [f32], mut d: Dice, at: V2 -> V3) {
+    for i in 0..x.len() - 1 {
+        let light = clip_outline(clip_outline(p, v2(1.0, 0.0), x[i + 1]), v2(-1.0, 0.0), -x[i])
+        // One light in two catches the sky.
+        let glint = if d.roll() < 0.55 { mix(x[i], x[i + 1], 0.5) * 0.80 + mix(y[0], y[y.len() - 1], d.span(0.3, 0.75)) * 0.60 } else { 1.0e5 }
+        for j in 0..y.len() - 1 {
+            let pane = clip_outline(clip_outline(light, v2(0.0, 1.0), y[j + 1]), v2(0.0, -1.0), -y[j])
+            if pane.len() > 2 { k.glasshouse_pane(pane, glint, d.pick([0, SKYBLUE, 0, SKYBLUE]), at) }
+        }
+    }
+}
+
+/// One bay of the glass wall, `w` wide, standing against the local z = 0 plane with its foot on the plinth:
+/// a pointed arch with two lights and a quatrefoil, and thin glass behind.
+fn Kit.glass_bay(mut k: Kit, w: f32, seed: u32) {
+    let d = dice(seed)
+    let half = w * 0.5 - 0.10
+    let foot = GLASS_PLINTH + 0.06
+    let tip = GLASS_EAVES - 0.42
+    let sharp: f32 = 1.70
+    let spring = tip - arch_rise(half, sharp)
+    let z: f32 = -0.10
+    let main = opening(0.0, foot, half, spring - foot, sharp, 10)
+    // Glass in the arch, then in the two corners over it.
+    k.panes_in_grid(main, [-half, 0.0, half], [foot, foot + 1.0, foot + 2.0, foot + 3.0, tip], mut d, { p => v3(p.x, p.y, z) })
+    for s in 0..2 {
+        let m: f32 = if s == 0 { 1.0 } else { -1.0 }
+        let corner: Vec<V2> = [v2(0.0, GLASS_EAVES), v2(0.0, tip)]
+        for i in 0..11 { let q = arch(half, sharp, 10)[10 - i]; corner.push(v2(q.x * m, spring + q.y)) }
+        corner.push(v2(w * 0.5 * m, spring))
+        corner.push(v2(w * 0.5 * m, GLASS_EAVES))
+        if s == 1 { corner.reverse() }
+        if area2(corner) < 0.0 { corner.reverse() }
+        k.look = PANE
+        k.dye = SKYBLUE
+        let _ = k.fresh()
+        let c = ears(corner)
+        let i: u64 = 0
+        while i + 2 < c.len() {
+            let a = corner[c[i].to_u64()]
+            let b = corner[c[i + 1].to_u64()]
+            let e = corner[c[i + 2].to_u64()]
+            k.flat3(v3(a.x, a.y, z), v3(b.x, b.y, z), v3(e.x, e.y, z))
+            i += 3
+        }
+        k.dye = 0
+    }
+    // Iron.
+    k.look = CREAM_IRON
+    k.bar(main, z, 0.12, 0.15, false)
+    let lh = half * 0.5
+    let low = spring - 0.10
+    k.bar([v2(0.0, foot), v2(0.0, low)], z, 0.065, 0.11, false)
+    for s in 0..2 {
+        let c: f32 = if s == 0 { lh } else { -lh }
+        k.bar([v2(c + q.x, low + q.y) for q in arch(lh, 1.9, 7)], z, 0.060, 0.10, false)
+    }
+    let r = half * 0.36
+    let cy = tip - r * 1.86
+    k.bar(ring2(0.0, cy, r, 24), z, 0.060, 0.10, true)
+    k.foil(0.0, cy, r * 0.96, 4, z, 0.042, 0.785)
+}
+
+/// A slender pier between two bays: a column to the spring of the arches and a thin shaft on to the eaves.
+fn Kit.palm_house_pier(mut k: Kit, x: f32) {
+    k.look = CREAM_IRON
+    let top = GLASS_EAVES - 0.42 - 2.62
+    k.turned(x, GLASS_PLINTH + 0.04, 0.0, [v2(0.15, 0.0), v2(0.15, 0.10), v2(0.10, 0.17), v2(0.115, 0.24), v2(0.070, 0.32), v2(0.066, top - GLASS_PLINTH - 0.40), v2(0.095, top - GLASS_PLINTH - 0.34), v2(0.070, top - GLASS_PLINTH - 0.27), v2(0.13, top - GLASS_PLINTH - 0.06), v2(0.14, top - GLASS_PLINTH)], 14)
+    k.turned(x, top + 0.04, 0.0, [v2(0.052, 0.0), v2(0.050, GLASS_EAVES - 0.20 - top)], 10)
+    k.look = GOLD
+    k.turned(x, GLASS_PLINTH + 0.04 + (top - GLASS_PLINTH) * 0.52, 0.0, [v2(0.068, -0.07), v2(0.098, -0.03), v2(0.098, 0.03), v2(0.068, 0.07)], 12)
+    k.look = CREAM_IRON
+}
+
+/// Where the bent roof over a straight wall lies: `x` along it, `a` round the bend.
+fn bent_roof_at(x: f32, a: f32) -> V3 { v3(x, GLASS_EAVES + ROOF_BEND * sin(a), -0.05 + ROOF_BEND * (1.0 - cos(a))) }
+
+/// The roof over one bay, cut off where it would close over the room.
+fn Kit.glass_roof_bay(mut k: Kit, x0: f32, x1: f32, seed: u32) {
+    let d = dice(seed)
+    let mid = (x0 + x1) * 0.5
+    let run = ROOF_BEND * ROOF_CUT
+    k.panes_in_grid([v2(x0, 0.0), v2(x1, 0.0), v2(x1, run), v2(x0, run)], [x0, mid, x1], [0.0, run / 6.0, run / 3.0, run * 0.5, run * 2.0 / 3.0, run * 5.0 / 6.0, run], mut d, { p => bent_roof_at(p.x, p.y / ROOF_BEND) })
+    k.look = CREAM_IRON
+    k.tube([bent_roof_at(mid, ROOF_CUT * f(i) / 8.0) for i in 0..9], [0.026], 6)
+}
+
+fn Kit.glass_roof_rib(mut k: Kit, x: f32) {
+    k.look = CREAM_IRON
+    k.tube([bent_roof_at(x, ROOF_CUT * f(i) / 10.0).add(v3(0.0, 0.0, 0.02)) for i in 0..11], [0.058], 8)
+    let p = bent_roof_at(x, ROOF_CUT)
+    k.look = GOLD
+    k.finial(p.x, p.y + 0.10, p.z, 0.62)
+}
+
+/// One straight stretch of the house, `bays` bays from `x0` to `x1`: plinth, arcade and bent roof.
+fn Kit.glass_wing(mut k: Kit, x0: f32, x1: f32, bays: u64, seed: u32) {
+    let w = (x1 - x0) / f(bays)
+    k.glass_foot(x0, x1)
+    for i in 0..bays {
+        let b = k.put(shift(x0 + w * (f(i) + 0.5), 0.0, 0.0))
+        k.glass_bay(w, seed + i.to_u32())
+        k.at = b
+        k.glass_roof_bay(x0 + w * f(i), x0 + w * f(i + 1), seed + 20 + i.to_u32())
+    }
+    for i in 0..bays + 1 { k.palm_house_pier(x0 + w * f(i)); k.glass_roof_rib(x0 + w * f(i)) }
+    k.glass_eaves(x0, x1)
+    let p = bent_roof_at(0.0, ROOF_CUT)
+    k.look = CREAM_IRON
+    k.tube([v3(x0, p.y, p.z), v3(x1, p.y, p.z)], [0.062], 8)
+    k.cresting(x0, x1, p.y + 0.04, p.z, 0.40)
+}
+
+/// The low stone wall that carries the iron.
+fn Kit.glass_foot(mut k: Kit, x0: f32, x1: f32) {
+    k.look = STONE
+    k.box(x0, 0.0, -0.34, x1, GLASS_PLINTH - 0.10, 0.0)
+    k.look = CARVED
+    k.box(x0, 0.0, -0.30, x1, 0.14, 0.07)
+    k.box(x0, GLASS_PLINTH - 0.10, -0.36, x1, GLASS_PLINTH + 0.06, 0.12)
+}
+
+/// The beam and gutter over the arcade.
+fn Kit.glass_eaves(mut k: Kit, x0: f32, x1: f32) {
+    k.look = CREAM_IRON
+    k.box(x0, GLASS_EAVES - 0.22, -0.14, x1, GLASS_EAVES - 0.04, 0.06)
+    k.box(x0, GLASS_EAVES - 0.04, -0.18, x1, GLASS_EAVES + 0.05, 0.13)
+    k.look = GOLD
+    k.box(x0, GLASS_EAVES - 0.15, 0.06, x1, GLASS_EAVES - 0.10, 0.075)
+}
+
+/// A point on a rib of the half dome: `corner` counts from the left end of the cut, 0, to the right one, 3,
+/// and `y` is the height over the eaves. The dome bends in to a point, but nowhere so flat that its outside
+/// would show from here.
+fn glass_dome_at(corner: f32, y: f32) -> V3 {
+    let r = 5.41 - 0.2485 * power(y, 1.6)
+    let a = (corner - 0.5) * PI * 0.25
+    v3(APSE_MID - r * cos(a), GLASS_EAVES + y, APSE_MID - r * sin(a))
+}
+
+fn Kit.glass_dome(mut k: Kit) {
+    for g in 0..3 {
+        let d = dice(71 + g.to_u32())
+        k.panes_in_grid([v2(0.0, 0.0), v2(APSE_SIDE, 0.0), v2(APSE_SIDE, APSE_RISE), v2(0.0, APSE_RISE)], [0.0, APSE_SIDE * 0.5, APSE_SIDE], [APSE_RISE * f(i) / 7.0 for i in 0..8], mut d, { p => glass_dome_at(f(g), p.y).lerp(glass_dome_at(f(g + 1), p.y), p.x / APSE_SIDE) })
+        k.look = CREAM_IRON
+        k.tube([glass_dome_at(f(g), f(i) * 0.44).lerp(glass_dome_at(f(g + 1), f(i) * 0.44), 0.5) for i in 0..14], [0.026], 6)
+    }
+    for g in 0..4 {
+        k.look = CREAM_IRON
+        let line: Vec<V3> = [glass_dome_at(f(g), APSE_RISE * f(i) / 22.0) for i in 0..23]
+        let cut_ = g == 0 || g == 3
+        k.tube(line, [if cut_ { 0.105 } else { 0.060 }], 9)
+        if !cut_ { continue }
+        // Gilded crockets climb the two ribs where the dome is cut.
+        k.look = GOLD
+        for i in 0..11 {
+            let p = line[i * 2 + 1]
+            let t = line[i * 2 + 2].sub(line[i * 2]).norm()
+            let away = v3(p.x - APSE_MID, 0.0, p.z - APSE_MID).norm()
+            let out = away.go(t, -away.dot(t)).norm()
+            k.tube([p.go(out, 0.04), p.go(out, 0.20).go(t, 0.02), p.go(out, 0.31).go(t, 0.12), p.go(out, 0.27).go(t, 0.23), p.go(out, 0.19).go(t, 0.20)], [0.085, 0.060, 0.050, 0.062, 0.040], 7)
+        }
+    }
+    let y = GLASS_EAVES + APSE_RISE
+    k.look = GOLD
+    k.turned(APSE_MID, y - 0.12, APSE_MID, [v2(0.0, -0.20), v2(0.20, -0.12), v2(0.28, 0.0), v2(0.28, 0.08), v2(0.13, 0.14), v2(0.08, 0.30), v2(0.16, 0.42), v2(0.16, 0.48), v2(0.05, 0.58), v2(0.035, 0.82), v2(0.0, 1.12)], 14)
+}
+
+/// The middle of the pool and of the rockery, both on the line from the far corner to the near one,
+/// and how far the walk around each of them runs from its middle.
+const POOL_MID: f32 = 0.8
+const CRAG_MID: f32 = -6.4
+const STROLL_FRONT: f32 = 5.2
+const STROLL_BACK: f32 = 4.2
+/// Half the width of the walk.
+const STROLL_HALF: f32 = 0.95
+
+/// The walk goes once around the pool and the rockery, wide in front and narrow behind. This is its middle line, or one `off` meters outside it.
+fn stroll_line(off: f32) -> Vec<V2> {
+    let far = (POOL_MID - CRAG_MID) * 1.41421
+    let s = (STROLL_FRONT - STROLL_BACK) / far
+    // The angle, seen from the near corner, where both circles touch the same straight line.
+    let open = PI * 0.5 + std.f32.atan2(s, sqrt(1.0 - s * s))
+    let out: Vec<V2> = []
+    for i in 0..41 {
+        let a = PI * 0.25 + mix(-open, open, f(i) / 40.0)
+        out.push(v2(POOL_MID + cos(a) * (STROLL_FRONT + off), POOL_MID + sin(a) * (STROLL_FRONT + off)))
+    }
+    for i in 0..29 {
+        let a = PI * 0.25 + mix(open, TAU - open, f(i) / 28.0)
+        out.push(v2(CRAG_MID + cos(a) * (STROLL_BACK + off), CRAG_MID + sin(a) * (STROLL_BACK + off)))
+    }
+    out
+}
+
+/// The pool is a quatrefoil: four round bays, `r` wide.
+const POOL_LOBE_AT: f32 = 1.75
+const POOL_LOBE: f32 = 1.95
+const POOL_LEVEL: f32 = 0.40
+fn quatrefoil_line(r: f32) -> Vec<V2> {
+    let half = POOL_LOBE_AT * 0.70711
+    let cusp = (half + sqrt(half * half + r * r - POOL_LOBE_AT * POOL_LOBE_AT)) * 0.70711
+    let open = std.f32.atan2(cusp, cusp - POOL_LOBE_AT)
+    let out: Vec<V2> = []
+    for q in 0..4 {
+        let turn = f(q) * PI * 0.5
+        for i in 0..19 {
+            let a = turn + mix(-open, open, f(i) / 18.0)
+            if i == 18 { continue }
+            out.push(v2(POOL_MID + cos(turn) * POOL_LOBE_AT + cos(a) * r, POOL_MID + sin(turn) * POOL_LOBE_AT + sin(a) * r))
+        }
+    }
+    out
+}
+
+fn Kit.lily_pool(mut k: Kit) {
+    k.look = MARBLE
+    k.sweep(raise_plan(quatrefoil_line(POOL_LOBE), 0.0), [v2(0.30, 0.0), v2(0.30, 0.10), v2(0.23, 0.15), v2(0.20, 0.34), v2(0.27, 0.40), v2(0.27, 0.50), v2(-0.17, 0.50), v2(-0.17, 0.44), v2(-0.13, 0.40), v2(-0.13, 0.10)], LEAF_UP, true)
+    k.look = WATER
+    k.fill_plan(quatrefoil_line(POOL_LOBE - 0.12), POOL_LEVEL)
+}
+
+/// The mossy ground of the island between the arms of the walk, in the frame that looks at the near corner:
+/// `x` runs right on the sheet, `z` toward the eye.
+fn island_ground(x: f32, z: f32) -> f32 {
+    let top = through([v2(-12.2, 0.0), v2(-11.3, 0.9), v2(-10.2, 2.1), v2(-9.0, 2.75), v2(-7.6, 2.45), v2(-6.0, 1.85), v2(-4.6, 1.28), v2(-3.2, 0.72), v2(-2.0, 0.22), v2(-1.0, 0.03), v2(6.0, 0.0)], z)
+    let c = sat(abs(x) / island_half(z))
+    0.22 + top * power(1.0 - c * c, 0.75)
+}
+
+/// Half the island's width at `z`.
+fn island_half(z: f32) -> f32 {
+    let near = POOL_MID * 1.41421
+    let far = CRAG_MID * 1.41421
+    let r1 = STROLL_FRONT - STROLL_HALF - 0.12
+    let r0 = STROLL_BACK - STROLL_HALF - 0.12
+    let lean = (r1 - r0) / (near - far)
+    if z > near - lean * r1 { return sqrt(max(r1 * r1 - (z - near) * (z - near), 0.0025)) }
+    if z < far - lean * r0 { return sqrt(max(r0 * r0 - (z - far) * (z - far), 0.0025)) }
+    mix(r0, r1, (z - far) / (near - far)) * sqrt(1.0 + lean * lean)
+}
+
+/// One step of the cascade: a basin in the rock whose water leaves over a lip at `z`, `w` wide.
+@derive(Copy)
+struct FallLedge { x: f32, z: f32, y: f32, w: f32, back: f32 }
+fn fall_ledges() -> Vec<FallLedge> {
+    [
+        FallLedge { x: 0.05, z: -1.22, y: 0.94, w: 1.70, back: 1.50 },
+        FallLedge { x: -0.28, z: -2.68, y: 1.50, w: 1.55, back: 1.45 },
+        FallLedge { x: 0.26, z: -4.02, y: 2.08, w: 1.30, back: 1.40 },
+        FallLedge { x: -0.10, z: -5.35, y: 2.68, w: 1.00, back: 1.30 },
+    ]
+}
+
+/// A rock with a hollow in its top, full of water to a lip in front.
+fn Kit.rock_basin(mut k: Kit, q: FallLedge, y0: f32, seed: u32) {
+    let d = dice(seed)
+    let n: u64 = 12
+    let rx = q.w * 0.5 + 0.34
+    let rz = q.back * 0.5 + 0.10
+    let mid = q.z - rz
+    let top: Vec<V3> = []
+    let low: Vec<V3> = []
+    let pool_: Vec<V3> = []
+    for i in 0..n {
+        let a = (f(i) + d.sway(0.24)) / f(n) * TAU
+        let r = d.span(0.92, 1.08)
+        // Squarer than an ellipse, so the lip is broad.
+        let e = v2(power(abs(cos(a)), 0.75) * if cos(a) < 0.0 { -1.0 } else { 1.0 }, power(abs(sin(a)), 0.75) * if sin(a) < 0.0 { -1.0 } else { 1.0 })
+        let front = step(0.5, 0.85, sin(a))
+        top.push(v3(q.x + e.x * rx * r, q.y + mix(0.10, -0.02, front) + d.sway(0.035), mid + e.y * rz * mix(r, 1.0, front)))
+        low.push(v3(q.x + e.x * rx * r * d.span(0.98, 1.10), y0, mid + e.y * rz * mix(r, 0.94, front)))
+        let g = mix(0.80, 0.99, front)
+        pool_.push(v3(q.x + e.x * rx * g, q.y, mid + e.y * rz * g))
+    }
+    k.look = ROCK
+    for i in 0..n {
+        let j = (i + 1) % n
+        let half = low[i].lerp(top[i], d.span(0.4, 0.7)).add(v3(d.sway(0.05), 0.0, d.span(0.0, 0.06)))
+        let half2 = low[j].lerp(top[j], d.span(0.4, 0.7)).add(v3(d.sway(0.05), 0.0, d.span(0.0, 0.06)))
+        k.flat([low[j], low[i], half, half2])
+        k.flat([half2, half, top[i], top[j]])
+        // The rock's rim, sloping to the water.
+        k.flat([top[i], pool_[i], pool_[j], top[j]])
+    }
+    k.look = WATER
+    k.flat([pool_[n - 1 - i] for i in 0..n])
+}
+
+fn Kit.rockery(mut k: Kit) {
+    k.look = LAWN
+    k.sheet(34, 60, { u, v =>
+        let z = mix(-12.15, 5.23, v)
+        let x = (u * 2.0 - 1.0) * island_half(z)
+        v3(x, island_ground(x, z), z)
+    })
+    let d = dice(12)
+    let steps_ = fall_ledges()
+    for i in 0..4 {
+        let q = steps_[i]
+        k.rock_basin(q, q.y - 0.72, d.seed())
+        // One big boulder shoulders the water on one side, a low one and a stone on the other.
+        let s: f32 = if i % 2 == 0 { 1.0 } else { -1.0 }
+        let edge = q.w * 0.5 + 0.34
+        k.look = ROCK
+        k.crag_boulder(q.x + s * (edge + 0.34), q.z - 0.55, 0.66, 0.60, q.y - 0.95, q.y + d.span(0.24, 0.40), d.seed())
+        k.crag_boulder(q.x - s * (edge + 0.20), q.z - 0.62, 0.50, 0.58, q.y - 0.95, q.y + d.span(0.05, 0.14), d.seed())
+        k.crag_boulder(q.x - s * (edge + 0.60), q.z - 0.10, 0.36, 0.32, q.y - 1.0, q.y - 0.30, d.seed())
+    }
+    // The crag the spring comes from.
+    k.look = ROCK
+    k.crag_boulder(0.0, -8.6, 2.1, 1.5, 1.5, 3.25, 501)
+    k.crag_boulder(-1.15, -7.6, 0.85, 0.95, 1.9, 3.35, 502)
+    k.crag_boulder(1.10, -7.7, 0.80, 0.90, 1.9, 3.15, 503)
+    k.crag_boulder(-0.45, -8.2, 0.95, 0.90, 2.9, 4.20, 504)
+    k.crag_boulder(0.75, -8.4, 0.75, 0.80, 2.9, 3.85, 505)
+    k.crag_boulder(0.05, -7.25, 0.50, 0.45, 2.4, 3.36, 506)
+}
+
+/// The leaves of the giant lilies: where, how wide, which way the nick faces.
+@derive(Copy)
+struct LilyPad { x: f32, z: f32, r: f32, turn: f32, dye: u32 }
+fn lily_pads() -> Vec<LilyPad> {
+    [
+        LilyPad { x: 3.00, z: 0.95, r: 1.00, turn: 0.4, dye: GREEN },
+        LilyPad { x: 0.72, z: 2.88, r: 1.10, turn: 2.0, dye: SAGE },
+        LilyPad { x: -1.38, z: 1.10, r: 0.84, turn: 2.6, dye: GREEN },
+        LilyPad { x: 1.22, z: -1.30, r: 0.86, turn: 5.4, dye: SAGE },
+        LilyPad { x: 1.80, z: 1.86, r: 0.36, turn: 1.2, dye: GREEN },
+        LilyPad { x: 2.30, z: -0.44, r: 0.40, turn: 0.2, dye: GREEN },
+        LilyPad { x: -0.62, z: 2.10, r: 0.30, turn: 3.4, dye: SAGE },
+    ]
+}
+
+fn Kit.lily_leaves(mut k: Kit) {
+    for q in lily_pads() { k.giant_pad(q.x, POOL_LEVEL + 0.03, q.z, q.r, q.turn, q.dye) }
+    for q in [(-0.42f32, 1.55f32, 0.62f32, PINK, WHITE), (1.72, 0.98, 0.56, WHITE, WHITE), (0.25, -1.62, 0.46, PINK, BLUSH), (2.36, 1.98, 0.50, PINK, WHITE), (-1.95, 0.10, 0.44, WHITE, WHITE)] {
+        k.lotus(q.0, POOL_LEVEL + 0.03, q.1, q.2, q.3, q.4, q.0 * 3.0)
+    }
+}
+
+/// Whether a floor point lies on open water, clear of the rim and of every leaf.
+fn on_open_pool(x: f32, z: f32) -> bool {
+    for q in lily_pads() { if v2(x - q.x, z - q.z).len() < q.r + 0.05 { return false } }
+    for i in 0..4 {
+        let a = f(i) * PI * 0.5
+        if v2(x - POOL_MID - cos(a) * POOL_LOBE_AT, z - POOL_MID - sin(a) * POOL_LOBE_AT).len() < POOL_LOBE - 0.17 { return true }
+    }
+    false
+}
+
+/// The falls and the rings they make in the pool, `t` of the way through their loop. Nothing in them is left to chance,
+/// so every frame shows the same water a little later.
+fn Kit.falling_water(mut k: Kit, t: f32) {
+    let back = k.put(turn_y(PI * 0.25))
+    let d = dice(77)
+    let steps_ = fall_ledges()
+    for i in 0..5 {
+        // From the top: a spring out of the crag, then the four lips.
+        let from = if i == 4 { FallLedge { x: 0.05, z: -6.72, y: 3.34, w: 0.50, back: 0.0 } } else { steps_[i] }
+        let foot = if i == 0 { POOL_LEVEL } else { steps_[i - 1].y }
+        let drop = from.y - foot
+        let reach = 0.10 + 0.36 * drop
+        k.look = FALL
+        k.sheet((from.w * 8.0).to_u64() + 2, 8, { u, v =>
+            let x = (u - 0.5) * from.w * (1.0 + 0.10 * v)
+            let q = v * v
+            v3(from.x + x, from.y + 0.015 - drop * q, from.z - 0.10 + (reach + 0.10) * v + 0.030 * sin(x * 9.0 + TAU * (v * 1.5 - t)))
+        })
+        let m = (from.w * 15.0).to_u64()
+        for s in 0..m {
+            let x = ((f(s) + d.span(0.15, 0.85)) / f(m) - 0.5) * from.w
+            let long = d.span(0.30, 0.75)
+            let phase = d.roll()
+            let wide = d.span(1.5, 3.8)
+            let ink: u32 = if d.roll() < 0.74 { 1 } else { 9 }
+            // Each strand slides down and starts again at the lip.
+            let q = phase + t * 2.0
+            let head = (q - f(q.to_u64())) * (1.0 + long)
+            let line: Vec<V3> = []
+            for j in 0..6 {
+                let v = head - long * f(j) / 5.0
+                if v < 0.0 || v > 1.0 { continue }
+                line.push(v3(from.x + x * (1.0 + 0.10 * v), from.y + 0.02 - drop * v * v, from.z - 0.06 + (reach + 0.10) * v))
+            }
+            if line.len() > 1 { k.mark(line, wide, ink) }
+        }
+        // White foam where it lands, and flecks of it floating off.
+        let land = from.z + reach
+        for row in 0..2 { k.mark([v3(from.x + (f(j) / 24.0 - 0.5) * from.w * 1.12, foot + 0.03, land + 0.02 + 0.055 * f(row) + 0.022 * sin(f(j) * 1.9 + TAU * t + f(row) * 2.0)) for j in 0..25], 4.5 - 1.5 * f(row), 1) }
+        for s in 0..(from.w * 11.0).to_u64() {
+            let q = d.roll() + t
+            q = q - f(q.to_u64())
+            let x = from.x + d.sway(0.52) * from.w
+            let z = land + 0.05 + 0.34 * q
+            let r = d.span(0.05, 0.11)
+            k.faint_mark([v3(x + cos(f(j) / 6.0 * PI) * r, foot + 0.03, z + sin(f(j) / 6.0 * PI) * r * 0.6) for j in 0..7], mix(4.2, 1.6, q), 1, 1.0 - 0.75 * q)
+        }
+    }
+    k.at = back
+    // Rings spreading over the pool.
+    let c = v2(-0.62, -0.62)
+    for j in 0..4 {
+        let q = (f(j) + t) / 4.0
+        let r = 0.42 + 1.9 * q
+        let line: Vec<V3> = []
+        for i in 0..41 {
+            let a = PI * 0.25 + mix(-2.1, 2.1, f(i) / 40.0)
+            let x = c.x + cos(a) * r
+            let z = c.y + sin(a) * r
+            if on_open_pool(x, z) { line.push(v3(x, POOL_LEVEL + 0.015, z)) }
+            if (!on_open_pool(x, z) || i == 40) && line.len() > 0 { if line.len() > 2 { k.faint_mark(line, mix(3.4, 1.4, q), 1, 1.0 - q * 0.6) }; line.clear() }
+        }
+    }
+}
+
+/// The iron gallery along a wall whose face is the local plane z = 0: planks on slender columns, `out` deep.
+const PALM_GALLERY_TOP: f32 = 3.3
+fn Kit.palm_gallery(mut k: Kit, x0: f32, x1: f32, out: f32, columns: [f32]) {
+    let y = PALM_GALLERY_TOP
+    k.look = DECK
+    k.box(x0, y - 0.05, 0.02, x1, y, out)
+    k.look = CREAM_IRON
+    k.box(x0, y - 0.10, out - 0.05, x1, y + 0.02, out + 0.03)
+    k.box(x0, y - 0.40, out - 0.04, x1, y - 0.35, out + 0.01)
+    let n = ((x1 - x0) / 0.27).to_u64()
+    for i in 0..n {
+        let x = mix(x0, x1, (f(i) + 0.5) / f(n))
+        k.tube([v3(x + cos(f(q) / 10.0 * TAU) * 0.112, y - 0.225 + sin(f(q) / 10.0 * TAU) * 0.112, out - 0.015) for q in 0..11], [0.014], 5)
+    }
+    k.look = GOLD
+    k.box(x0, y - 0.03, out + 0.03, x1, y + 0.01, out + 0.045)
+    for x in columns {
+        k.look = CREAM_IRON
+        k.turned(x, 0.0, out - 0.12, [v2(0.17, 0.0), v2(0.17, 0.12), v2(0.11, 0.18), v2(0.12, 0.26), v2(0.065, 0.36), v2(0.060, 1.30), v2(0.095, 1.36), v2(0.060, 1.42), v2(0.055, y - 0.72), v2(0.10, y - 0.62), v2(0.09, y - 0.55), v2(0.14, y - 0.42), v2(0.14, y - 0.39)], 14)
+        for s in [1.0f32, -1.0] {
+            // A curved bracket with a scroll in its corner.
+            k.tube([v3(x + s * (0.06 + 0.72 * (1.0 - cos(f(i) / 8.0 * PI * 0.5))), y - 1.12 + 0.74 * sin(f(i) / 8.0 * PI * 0.5), out - 0.12) for i in 0..9], [0.024], 6)
+            let b = k.put(shift(x + s * 0.24, y - 0.57, out - 0.12))
+            k.tube(scroll(0.0, 0.0, 0.135, 1.3, if s > 0.0 { 2.6 } else { 0.55 }, -s), [0.015], 5)
+            k.at = b
+        }
+    }
+    k.white_rail([v3(x0, y, out - 0.03), v3(x1, y, out - 0.03)], 0.98, 0.21)
+    k.look = CREAM_IRON
+}
+
+/// Double doors in a frame that stands before the wall, centered on `x`. They are 2.3 m high.
+fn Kit.garden_doors(mut k: Kit, x: f32) {
+    let b = k.put(shift(x, 0.0, 0.0))
+    let z: f32 = 0.16
+    k.look = CARVED
+    k.box(-1.25, 0.0, 0.0, 1.25, 0.07, 0.62)
+    k.look = CREAM_IRON
+    for s in [1.0f32, -1.0] {
+        k.box(s * 1.03 - 0.07, 0.07, 0.02, s * 1.03 + 0.07, 2.42, 0.26)
+        k.box(s * 1.03 - 0.10, 2.42, 0.0, s * 1.03 + 0.10, 2.52, 0.29)
+    }
+    k.box(-0.98, 2.36, 0.04, 0.98, 2.50, 0.24)
+    // A low pointed hood with a gilded flower.
+    k.bar([v2(-1.10, 2.52), v2(0.0, 2.98), v2(1.10, 2.52)], 0.15, 0.09, 0.24, false)
+    k.look = PANE
+    k.flat([v3(-1.0, 2.52, 0.12), v3(1.0, 2.52, 0.12), v3(0.0, 2.94, 0.12)])
+    k.look = GOLD
+    k.finial(0.0, 3.0, 0.15, 0.42)
+    for s in [1.0f32, -1.0] {
+        let c = s * 0.485
+        // One leaf: a panel below, two lights above under a pointed head.
+        k.look = PANE
+        k.flat([v3(c - 0.44, 0.75, z - 0.02), v3(c + 0.44, 0.75, z - 0.02), v3(c + 0.44, 2.36, z - 0.02), v3(c - 0.44, 2.36, z - 0.02)])
+        k.look = PAINTED
+        k.dye = TILE_SAGE
+        k.box(c - 0.47, 0.08, z - 0.03, c + 0.47, 0.78, z + 0.02)
+        k.dye = TILE_GREEN
+        for q in [-0.435f32, 0.435] { k.box(c + q - 0.040, 0.08, z - 0.03, c + q + 0.040, 2.36, z + 0.045) }
+        for y in [0.08f32, 0.72, 1.52] { k.box(c - 0.47, y, z - 0.03, c + 0.47, y + 0.075, z + 0.040) }
+        k.bar([v2(c + q.x, 1.98 + q.y) for q in arch(0.40, 1.2, 8)], z, 0.045, 0.06, false)
+        k.look = CREAM_IRON
+        k.dye = 0
+        k.foil(c, 0.43, 0.20, 4, z + 0.03, 0.030, 0.785)
+        k.look = GOLD
+        k.ball(v3(s * 0.085, 1.14, z + 0.09), v3(0.036, 0.036, 0.036), 8)
+    }
+    k.at = b
+}
+
+pub fn glasshouse() -> Room {
+    let k = Kit.new(47)
+    k.island(ROSE, 61, [])
+    k.look = PAVING
+    k.ground(-12.0, -12.0, 12.0, 12.0, 0.0)
+
+    // The house: two wings, and the apse between them.
+    let side = APSE_MID + APSE_SIDE * 0.5
+    let left = k.put(turn_y(PI * 0.5).then(shift(0.0, 0.0, -12.0)))
+    k.glass_wing(-12.0, -side, 4, 3)
+    k.apse_side(-APSE_MID, 31)
+    k.garden_doors(-GARDEN_DOOR)
+    k.at = left
+    let right = k.put(shift(0.0, 0.0, -12.0))
+    k.glass_wing(side, 12.0, 4, 9)
+    k.apse_side(APSE_MID, 33)
+    k.palm_gallery(side, 9.45, 1.5, [-0.70, 3.54, 7.77])
+    let bench = k.put(shift(7.95, 0.0, 0.62))
+    k.potting_bench(2.0, 8)
+    k.at = bench
+    for q in [(-4.35f32, 1.0f32), (-3.5, 0.6), (-2.2, 1.2), (8.6, 0.8), (9.2, 0.5)] {
+        let b = k.put(shift(q.0, PALM_GALLERY_TOP - 0.03, 1.5))
+        k.trailer(q.1, [SAGE, GREEN, EMERALD], WHITE, 0.35)
+        k.at = b
+    }
+    k.at = right
+    let q = APSE_MID - APSE_DEEP * 0.70711
+    let back = k.put(shift(q, 0.0, q).then(turn_y(PI * 0.25)))
+    k.apse_side(0.0, 32)
+    k.at = back
+    k.glass_dome()
+
+    // The floor: the walk around the island, a branch to the doors, and a round terrace for tea.
+    k.tile_walk(curve_on_plan([v2(-11.45, GARDEN_DOOR), v2(-8.6, GARDEN_DOOR), v2(-5.6, 9.25), v2(-3.4, 7.9), v2(-2.1, 6.0)], 8), STROLL_HALF, 0.006, false)
+    k.tile_walk(stroll_line(0.0), STROLL_HALF, 0.012, true)
+    k.tile_flower(TEA_MID, TEA_MID, 2.7, 0.010, 12)
+
+    // The island: pool, falls and rockery.
+    k.look = CARVED
+    k.sweep(raise_plan(stroll_line(-STROLL_HALF - 0.12), 0.0), [v2(0.10, 0.0), v2(0.10, 0.24), v2(-0.10, 0.24), v2(-0.10, 0.1)], LEAF_UP, true)
+    k.lily_pool()
+    k.lily_leaves()
+    let crag = k.put(turn_y(PI * 0.25))
+    k.rockery()
+    k.at = crag
+
+    let bed = left_bed()
+    k.raised_bed(bed, 0.34)
+    let other: Vec<V2> = [v2(bed[bed.len() - 1 - i].y, bed[bed.len() - 1 - i].x) for i in 0..bed.len()]
+    k.raised_bed(other, 0.34)
+    k.raised_bed(corner_bed(), 0.30)
+    k.plant_glasshouse()
+    k.furnish_glasshouse()
+
+    let looks = all_looks()
+    let paints = dyes()
+    hothouse_looks(mut looks)
+    hothouse_paints(mut paints)
+    glasshouse_paints(mut looks, mut paints)
+    let day = Daylight { lamps: k.lamps.clone() }
+    let tint = Tint { shade: v3(0.42, 0.27, 0.20), deep: v3(0.56, 0.42, 0.28), rich: 0.86 }
+    let moves: Vec<Moving> = [
+        Moving { name: "falls", frames: 12, at: v3(-2.6, 0.0, -2.6) },
+        Moving { name: "macaw", frames: 24, hold: 2, ppm: 180.0, at: v3(BIRDCAGE_X, 0.0, BIRDCAGE_Z) },
+        Moving { name: "fan palm", frames: 12, hold: 2, at: v3(FAN_PALM_TOP.x, 0.0, FAN_PALM_TOP.z) },
+        Moving { name: "date palm", frames: 12, hold: 2, at: v3(DATE_PALM_TOP.x, 0.0, DATE_PALM_TOP.z) },
+        Moving { name: "banana", frames: 12, hold: 2, at: v3(BANANA_PLANT_TOP.x, 0.0, BANANA_PLANT_TOP.z) },
+        Moving { name: "basket left", frames: 12, hold: 2, at: v3(-10.7, 0.0, 5.65) },
+        Moving { name: "basket middle", frames: 12, hold: 2, at: v3(5.65, 0.0, -10.7) },
+        Moving { name: "basket right", frames: 12, hold: 2, at: v3(9.9, 0.0, -10.7) },
+    ]
+    Room { kit: k, looks, paints, day, hand: Hand { cross: 9 }, tint, left: 18.6, right: 18.6, top: 18.6, bottom: 13.0, moves }
+}
+
+/// Moving part `i` as it is at `t` of its loop.
+pub fn glasshouse_move(mut k: Kit, i: u64, t: f32) {
+    if i == 0 { k.falling_water(t) }
+    if i == 1 {
+        // It bobs three times, then stretches one wing and folds it again.
+        let bob = 0.5 - 0.5 * cos(TAU * 3.0 * min(t * 2.0, 1.0))
+        let open = power(sin(PI * sat((t - 0.5) * 2.0)), 0.6)
+        let _ = k.put(shift(BIRDCAGE_X, BIRDCAGE_TOP - 0.02 * bob, BIRDCAGE_Z).then(turn_y(0.45)).then(scale(1.2, 1.2, 1.2)))
+        k.macaw(open, 0.10 + 0.40 * bob - 0.25 * open)
+    }
+    if i == 2 { k.fan_crown(FAN_PALM_TOP, 1.42, 1.34, 26, t, 11) }
+    if i == 3 { k.date_crown(DATE_PALM_TOP, 3.0, 26, t, 4) }
+    if i == 4 { k.banana_crown(BANANA_PLANT_TOP, 2.4, 9, t, 13) }
+    if i > 4 {
+        // Baskets swing from the cut edge of the roof.
+        let p = bent_roof_at(0.0, ROOF_CUT)
+        let hook: V3 = if i == 5 { v3(-12.0 + p.z, p.y, 5.65) } else if i == 6 { v3(5.65, p.y, -12.0 + p.z) } else { v3(9.9, p.y, -12.0 + p.z) }
+        let w = TAU * t + f(i) * 2.0
+        let _ = k.put(shift(hook.x, hook.y, hook.z).then(turn_x(0.030 * sin(w))).then(turn_z(0.030 * cos(w))))
+        k.hanging_basket(3.0, if i == 6 { [AMBER, ORANGE, CRIMSON] } else { [ROSE, PINK, YELLOW] }, 36 + i.to_u32())
+    }
+}
+
+/// Where the doors are along the left wall, and the middle of the tea terrace on both axes.
+const GARDEN_DOOR: f32 = 9.885
+const TEA_MID: f32 = 8.0
+/// Where the crowns of the palms and of the banana plant spring from their trunks.
+const FAN_PALM_TOP: V3 = V3 { x: -6.35, y: 8.75, z: -6.45 }
+const DATE_PALM_TOP: V3 = V3 { x: 4.7, y: 11.4, z: -7.5 }
+const BANANA_PLANT_TOP: V3 = V3 { x: 0.80, y: 2.9, z: -9.30 }
+/// Where the birdcage stands.
+const BIRDCAGE_X: f32 = 1.4
+const BIRDCAGE_Z: f32 = 10.2
+
+fn curve_on_plan(p: [V2], fine: u64) -> Vec<V2> { [v2(q.x, q.z) for q in curve(raise_plan(p, 0.0), fine)] }
+
+/// Chairs, benches, lamps, baskets, and what the gardeners left standing.
+fn Kit.furnish_glasshouse(mut k: Kit) {
+    k.white_stair(10.62, -10.92, 0.0, PALM_GALLERY_TOP, 1.10, 1.5, -PI, 15)
+    k.white_rail([v3(9.45, PALM_GALLERY_TOP, -10.53), v3(9.50, PALM_GALLERY_TOP, -10.90), v3(10.55, PALM_GALLERY_TOP, -10.90)], 0.98, 0.21)
+    k.tea_table(TEA_MID, TEA_MID)
+    for q in [(-0.70f32, 0.70f32, 2.356f32, ROSE), (0.70, -0.70, -0.785, ROSE), (-0.72, -0.72, 0.785, ROSE)] {
+        let b = k.put(shift(TEA_MID + q.0, 0.012, TEA_MID + q.1).then(turn_y(q.2)))
+        k.lace_chair(q.3)
+        k.at = b
+    }
+    for q in [(-7.12f32, 1.53f32, 2.258f32), (1.53, -7.12, -0.687)] {
+        let b = k.put(shift(q.0, 0.0, q.1).then(turn_y(q.2)))
+        k.slat_bench(1.75)
+        k.at = b
+    }
+    let cage = k.put(shift(BIRDCAGE_X, 0.0, BIRDCAGE_Z))
+    k.great_cage()
+    k.at = cage
+    let barrow = k.put(shift(8.2, 0.0, -8.2).then(turn_y(2.5)))
+    k.wheelbarrow(TILE_GREEN)
+    k.at = barrow
+    let case_ = k.put(shift(10.4, 0.0, -3.0))
+    k.wardian_case(5)
+    k.at = case_
+    let nook = k.put(shift(8.9, 0.0, 0.2).then(turn_y(0.6)))
+    k.peacock_chair(ROSE)
+    let by = k.put(shift(0.78, 0.0, 0.10))
+    k.lemonade_table()
+    k.at = by
+    k.at = nook
+    for q in [(-8.9f32, 11.45f32, 1.55f32, 0u64), (-8.25, 11.30, 1.25, 1), (-7.65, 11.50, 1.05, 2), (11.35, -0.4, 1.5, 3), (11.45, 0.35, 1.15, 4)] {
+        k.clay_pot(q.0, 0.0, q.1, q.2)
+        let y = 0.26 * q.2
+        if q.3 == 0 { k.fern_crown(v3(q.0, y, q.1), 0.75, 11, 1.1, 2, 201) }
+        if q.3 == 1 { k.bromeliad(q.0, y, q.1, 0.85, EMERALD, CRIMSON, 202) }
+        if q.3 == 2 { k.caladium(q.0, y, q.1, 0.75, 7, PINK, 203) }
+        if q.3 == 3 { k.crane_flowers(q.0, y, q.1, 0.80, 9, 3, 204) }
+        if q.3 == 4 { k.bromeliad(q.0, y, q.1, 0.75, GREEN, ORANGE, 205) }
+    }
+    for q in [(-4.65f32, 5.35f32, 2.0f32), (5.35, -4.65, 0.2), (10.9, 4.2, 2.6)] { k.lamp_post(q.0, 0.0, q.1, 3.0, q.2, 0.8) }
+    let stand = k.put(shift(-3.9, 0.0, 10.75))
+    k.flower_stand()
+    k.at = stand
+}
+
+/// The bed along the left wall. The one on the right is its mirror image.
+fn left_bed() -> Vec<V2> {
+    closed_curve_through([v2(-11.60, 6.0), v2(-11.60, 2.0), v2(-11.60, -2.2), v2(-10.75, -2.0), v2(-9.12, -0.23), v2(-7.84, 1.34), v2(-6.56, 2.91), v2(-5.75, 4.15), v2(-6.1, 5.5), v2(-7.6, 6.25), v2(-9.6, 6.4), v2(-11.2, 6.4)], 5)
+}
+
+/// A low bed along both edges of the near corner.
+fn corner_bed() -> Vec<V2> {
+    [v2(11.70, 8.9), v2(11.70, 11.70), v2(8.9, 11.70), v2(8.9, 10.95), v2(10.30, 10.95), v2(10.95, 10.30), v2(10.95, 8.9)]
+}
+
+/// One side of the apse, centered on `x`.
+fn Kit.apse_side(mut k: Kit, x: f32, seed: u32) {
+    let b = k.put(shift(x, 0.0, 0.0))
+    k.glass_foot(-APSE_SIDE * 0.5, APSE_SIDE * 0.5)
+    k.glass_bay(APSE_SIDE, seed)
+    k.glass_eaves(-APSE_SIDE * 0.5, APSE_SIDE * 0.5)
+    k.palm_house_pier(-APSE_SIDE * 0.5)
+    k.palm_house_pier(APSE_SIDE * 0.5)
+    k.at = b
+}
+
+/// Everything that grows, from the far corner forward.
+fn Kit.plant_glasshouse(mut k: Kit) {
+    // The great fan palm behind the spring.
+    let line = curve([v3(-6.95, 2.0, -6.95), v3(-6.80, 5.4, -6.90), FAN_PALM_TOP], 16)
+    let rad: Vec<f32> = [mix(0.25, 0.18, f(i) / 32.0) for i in 0..33]
+    k.look = BARK
+    k.tube(line, rad, 12)
+    k.leaf_scars(line, rad, 1, 1.7, 7)
+    k.island_banks()
+
+    // Left bed: a traveller's palm over broad leaves and pink hearts.
+    k.look = BARK
+    k.rod(v3(-8.3, 0.2, 3.3), v3(-8.3, 2.35, 3.3), 0.19, 10)
+    k.traveller(-8.3, 0.25, 3.3, 1.95, 3.8, 15, 0.0, 8)
+    k.heliconia(-11.0, 0.28, 4.4, 1.15, 8, 2, 31)
+    k.monstera(-9.75, 0.28, 5.35, 0.95, 9, 7)
+    k.crane_flowers(-6.75, 0.28, 4.45, 1.25, 11, 5, 2)
+    for q in [(-10.7f32, -1.0f32, 1.05f32, 51u32), (-9.6, 0.5, 0.95, 52), (-10.9, 1.6, 1.10, 53), (-7.6, 2.2, 0.70, 54)] { k.fern_crown(v3(q.0, 0.30, q.1), q.2, 11, 0.95, 2, q.3) }
+    for q in [(-8.45f32, 5.55f32, 1.0f32, PINK, 61u32), (-7.75, 5.35, 0.85, ROSE, 62), (-8.9, 0.95, 0.8, PINK, 63), (-10.3, 0.1, 0.8, ROSE, 64)] { k.caladium(q.0, 0.28, q.1, q.2, 10, q.3, q.4) }
+    k.bromeliad(-9.0, 0.28, 2.2, 0.9, EMERALD, CRIMSON, 65)
+    k.areca(-10.9, 0.28, 0.9, 2.3, 12, 86)
+    k.hibiscus(-7.35, 0.28, 5.50, 0.42, SCARLET, 7, 87)
+    k.hibiscus(-10.9, 0.28, 5.7, 0.50, ORANGE, 8, 88)
+
+    // Right bed, with the tall date palm.
+    k.look = PALM_SCALES
+    k.tube(curve([v3(4.3, 0.2, -7.3), v3(4.75, 5.4, -7.6), DATE_PALM_TOP], 10), [mix(0.27, 0.20, f(i) / 20.0) for i in 0..21], 12)
+    k.banana_stem(0.68, 0.25, -9.42, BANANA_PLANT_TOP, 0.17)
+    k.monstera(2.45, 0.28, -8.70, 0.95, 10, 17)
+    k.crane_flowers(5.35, 0.28, -6.55, 1.15, 10, 4, 12)
+    k.heliconia(3.0, 0.28, -10.0, 1.0, 8, 2, 32)
+    for q in [(-1.1f32, -10.8f32, 1.05f32, 55u32), (5.6, -8.6, 0.95, 56), (4.0, -9.6, 0.90, 57), (2.9, -7.0, 0.65, 58)] { k.fern_crown(v3(q.0, 0.30, q.1), q.2, 11, 0.95, 2, q.3) }
+    for q in [(4.35f32, -6.15f32, 0.95f32, PINK, 66u32), (3.5, -6.6, 0.8, ROSE, 67), (-0.35, -9.95, 0.8, PINK, 68), (5.75, -7.5, 0.8, PINK, 69)] { k.caladium(q.0, 0.28, q.1, q.2, 10, q.3, q.4) }
+    k.bromeliad(3.35, 0.28, -7.75, 0.85, GREEN, ROSE, 70)
+    k.areca(5.5, 0.28, -10.0, 2.3, 10, 89)
+    k.areca(-1.4, 0.28, -10.9, 1.8, 9, 90)
+    k.hibiscus(5.95, 0.28, -8.5, 0.46, SCARLET, 7, 97)
+    k.hibiscus(1.95, 0.28, -10.0, 0.46, ORANGE, 7, 98)
+    k.bromeliad(4.8, 0.28, -8.6, 0.9, EMERALD, CRIMSON, 99)
+
+    // Grass and small flowers over both beds.
+    let bed = left_bed()
+    k.strew_flowers(v2(-11.6, -2.2), v2(-5.7, 6.4), 90, [PINK, AMBER, ROSE], 101, { x, z => if inside_plan(bed, v2(x, z)) { 0.28 } else { -1.0 } })
+    k.strew_flowers(v2(-2.2, -11.6), v2(6.4, -5.7), 90, [PINK, AMBER, ROSE], 102, { x, z => if inside_plan(bed, v2(z, x)) { 0.28 } else { -1.0 } })
+
+    // Low flowers at the near corner, none of them taller than a table.
+    for q in [(11.33f32, 9.3f32, PINK), (11.33, 9.95, BLUSH), (11.33, 10.6, ROSE), (11.2, 11.2, WHITE), (10.6, 11.33, ROSE), (9.95, 11.33, BLUSH), (9.3, 11.33, PINK)] { k.posy(q.0, 0.24, q.1, 0.36, q.2, YELLOW) }
+
+    // Bougainvillea over the doors, and spilling from the gallery.
+    k.bougainvillea(curve([v3(-11.75, 0.2, 7.45), v3(-11.72, 1.9, 7.75), v3(-11.72, 3.6, 7.85), v3(-11.70, 5.0, 8.4), v3(-11.65, 5.5, 9.6), v3(-11.65, 5.3, 10.9)], 3), 0.34, 0.50, 81)
+    k.bougainvillea(curve([v3(3.60, 0.3, -10.72), v3(3.55, 2.2, -10.45), v3(3.9, 3.5, -10.28), v3(5.0, 4.2, -10.24), v3(6.3, 4.1, -10.24)], 3), 0.28, 0.42, 82)
+}
+
+/// The green banks on both sides of the falls, in the frame that looks at the near corner.
+fn Kit.island_banks(mut k: Kit) {
+    let crag = k.put(turn_y(PI * 0.25))
+    k.tree_fern(-2.25, island_ground(-2.25, -7.5), -7.5, 1.55, 1.65, 6)
+    k.tree_fern(2.30, island_ground(2.30, -7.0), -7.0, 1.15, 1.60, 9)
+    // Ferns where the rock meets the moss.
+    for q in [(-1.70f32, -6.1f32, 1.05f32, 21u32), (1.75, -5.5, 0.95, 22), (-2.7, -4.9, 1.0, 23), (2.75, -4.3, 0.95, 24), (-1.75, -2.75, 0.70, 25), (1.80, -3.3, 0.70, 26), (-2.55, -9.0, 0.8, 27), (2.6, -8.9, 0.8, 28), (-3.2, -2.6, 0.75, 29), (3.35, -1.9, 0.70, 30)] {
+        k.fern_crown(v3(q.0, island_ground(q.0, q.1) + 0.05, q.1), q.2, 11, 0.95, 2, q.3)
+    }
+    // More ferns root in the cracks of the crag, and ivy hangs down its face.
+    for q in [v3(0.20, 3.52, -7.42), v3(-0.62, 3.02, -6.88), v3(0.66, 2.98, -6.92), v3(-1.75, 2.95, -7.0), v3(1.85, 2.55, -7.2), v3(1.12, 1.78, -4.95), v3(-1.02, 2.30, -5.45), v3(1.30, 1.10, -2.95), v3(-1.32, 0.95, -1.55)] {
+        k.fern_crown(q, 0.62, 10, 0.95, if q.y > 2.9 { 2 } else { 0 }, (q.x * 40.0 + 200.0).to_u32())
+    }
+    for q in [(-1.05f32, 3.95f32, -7.36f32, 0.9f32), (1.15, 3.55, -7.62, 0.8), (-0.35, 4.00, -7.30, 0.5)] {
+        let b = k.put(shift(q.0, q.1, q.2))
+        k.trailer(q.3, [SAGE, GREEN, EMERALD], WHITE, 0.0)
+        k.at = b
+    }
+    for q in [(-3.05f32, -6.4f32, 0.9f32, PINK, 71u32), (-2.35, -3.7, 0.9, ROSE, 72), (2.45, -2.9, 0.9, PINK, 73), (3.05, -5.7, 0.85, ROSE, 74), (-3.55, -1.35, 0.8, PINK, 75), (3.65, -0.75, 0.8, PINK, 76)] {
+        k.caladium(q.0, island_ground(q.0, q.1) + 0.03, q.1, q.2, 10, q.3, q.4)
+    }
+    k.monstera(-2.35, island_ground(-2.35, -5.7), -5.7, 0.62, 7, 78)
+    k.bromeliad(1.60, island_ground(1.6, -4.35) + 0.25, -4.35, 0.85, EMERALD, CRIMSON, 77)
+    k.bromeliad(-1.65, island_ground(-1.65, -4.2) + 0.25, -4.2, 0.80, GREEN, ROSE, 79)
+    // Feather palms fill the corners behind the crag.
+    k.areca(-2.2, island_ground(-2.2, -9.9), -9.9, 1.55, 11, 93)
+    k.areca(2.25, island_ground(2.25, -9.8), -9.8, 1.45, 10, 94)
+    k.hibiscus(-3.35, island_ground(-3.35, -3.5), -3.5, 0.42, SCARLET, 7, 95)
+    k.hibiscus(3.35, island_ground(3.35, -3.9), -3.9, 0.40, ORANGE, 6, 96)
+    k.papyrus(-3.38, 0.26, 1.13, 1.55, 7, 91)
+    k.papyrus(3.38, 0.26, 1.13, 1.35, 6, 92)
+    k.strew_flowers(v2(-4.2, -10.4), v2(4.2, 1.6), 110, [PINK, AMBER, ROSE], 103, { x, z => if abs(x) < island_half(z) - 0.22 && abs(x) > 1.2 { island_ground(x, z) + 0.07 } else { -1.0 } })
+    // Low flowers fill the point in front.
+    for q in [(0.0f32, 4.35f32, 0.34f32, PINK), (-0.62, 4.42, 0.28, BLUSH), (0.64, 4.42, 0.28, ROSE)] { k.posy(q.0, 0.24, q.1, q.2, q.3, YELLOW) }
+    k.at = crag
+}
+
+/// Palm green, cream, magenta and brass.
+fn glasshouse_paints(mut looks: Vec<Look>, mut paints: Vec<V3>) {
+    // Clear glass: hardly any color, and the sun comes through as it is.
+    looks[PANE.to_u64()] = Look { pale: 1.0, rough: 0.0, glow: 1.0, clear: true, thin: 1.0, wash: v3(0.72, 0.91, 0.885), ink: 9, edge: 9, line: 0.50 }
+    paints[SKYBLUE.to_u64()] = v3(0.60, 0.86, 0.84)
+    repaint(mut looks, STONE, v3(0.93, 0.90, 0.80))
+    repaint(mut looks, CARVED, v3(0.97, 0.945, 0.86))
+    looks[PAVING.to_u64()] = Look { pale: 1.30, mixed: 0.10, motley: 0.60, rough: 0.02, pitch: 10.0, ink: 9, wash: v3(0.94, 0.90, 0.765), ..looks[PAVING.to_u64()] }
+    repaint(mut looks, WATER, v3(0.05, 0.36, 0.24))
+    looks[ROCK.to_u64()] = Look { wash: v3(0.78, 0.75, 0.64), rough: 0.35, motley: 0.55, pale: 0.80, ..looks[ROCK.to_u64()] }
+    repaint(mut looks, LAWN, v3(0.38, 0.56, 0.18))
+    paints[ROSE.to_u64()] = v3(0.93, 0.16, 0.50)
+    paints[CRIMSON.to_u64()] = v3(0.78, 0.07, 0.36)
+    paints[PINK.to_u64()] = v3(0.985, 0.52, 0.70)
+    paints[BLUSH.to_u64()] = v3(0.99, 0.82, 0.87)
+    looks[IRON.to_u64()] = Look { wash: v3(0.26, 0.47, 0.38), pale: 0.55, ink: 9, edge: 9, ..looks[IRON.to_u64()] }
+    looks[DECK.to_u64()] = Look { wash: v3(0.95, 0.91, 0.82), ink: 11, ..looks[DECK.to_u64()] }
+    paints[SCARLET.to_u64()] = v3(0.86, 0.07, 0.05)
+    paints[EMERALD.to_u64()] = v3(0.11, 0.44, 0.23)
+    paints[GREEN.to_u64()] = v3(0.32, 0.56, 0.12)
+    paints[DEEP_GREEN.to_u64()] = v3(0.06, 0.31, 0.20)
+    paints[SAGE.to_u64()] = v3(0.58, 0.72, 0.27)
+    paints[OLIVE.to_u64()] = v3(0.62, 0.66, 0.36)
+}
