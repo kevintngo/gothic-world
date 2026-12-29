@@ -50,6 +50,23 @@ pub fn Wash.over(wash: Wash, mut px: Vec<V3>, w: u64, zoom: f32, corner: V2, ori
 /// One room alone on its own piece of paper. With a `side` the paper is a square that many dots wide with the room in its middle,
 /// so that the pictures of all rooms can have one size.
 pub fn lone_sheet(d: Drawn, zoom: f32, side: u64) -> (Vec<V3>, u64) needs { std.tasks.Tasks } {
+    let (px, w, c) = bare_sheet(d, zoom, side)
+    d.wash.over(mut px, w, zoom, c, v2(0.0, 0.0))
+    ink_over(mut px, w, zoom, c, d.lines)
+    (px, w)
+}
+
+/// The same room before the brush and the shading: only its contours and creases.
+pub fn sketch_sheet(d: Drawn, zoom: f32, side: u64) -> (Vec<V3>, u64) needs { std.tasks.Tasks } {
+    let (px, w, c) = bare_sheet(d, zoom, side)
+    let few = Drawing { dabs: d.lines.dabs.clone(), strokes: [] }
+    for i in d.kinds[1]..d.kinds[3] { few.strokes.push(d.lines.strokes[i]) }
+    ink_over(mut px, w, zoom, c, few)
+    (px, w)
+}
+
+/// The paper alone, how many dots make a row, and where on it the room goes.
+fn bare_sheet(d: Drawn, zoom: f32, side: u64) -> (Vec<V3>, u64, V2) needs { std.tasks.Tasks } {
     let w = if side > 0 { side } else { (f(d.fr.w) * zoom).to_u64() }
     let h = if side > 0 { side } else { (f(d.fr.h) * zoom).to_u64() }
     let c = v2((f(w) / zoom - f(d.fr.w)) * 0.5, (f(h) / zoom - f(d.fr.h)) * 0.5)
@@ -57,7 +74,5 @@ pub fn lone_sheet(d: Drawn, zoom: f32, side: u64) -> (Vec<V3>, u64) needs { std.
     std.tasks.par_for_chunks_mut(mut px, w * 4, { b, mut run =>
         for i in 0..run.len() { run[i] = paper((f(i % w) + 0.5) / zoom, (f(b * 4 + i / w) + 0.5) / zoom) }
     })
-    d.wash.over(mut px, w, zoom, c, v2(0.0, 0.0))
-    ink_over(mut px, w, zoom, c, d.lines)
-    (px, w)
+    (px, w, c)
 }

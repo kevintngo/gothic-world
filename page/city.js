@@ -130,18 +130,67 @@ const city = (() => {
     for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i)
     return b
   }
+  /** How much of each file has come, from 0 to 1, by its address. About how large they are is enough for that. */
+  const come = {}
+  const ROOM = 2.1e6, CAST = 5.2e6, INK = 4.3e5
+  /** Brings a file from a web server bit by bit, so that the page can show how far it is. */
+  async function bring(src, size) {
+    if (!location.protocol.startsWith('http')) return src
+    try {
+      const answer = await fetch(src)
+      if (!answer.ok) return src
+      const reader = answer.body.getReader(), parts = []
+      for (let got = 0; ;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        parts.push(value)
+        got += value.length
+        come[src] = Math.min(0.97, got / size)
+      }
+      return URL.createObjectURL(new Blob(parts, { type: 'text/javascript' }))
+    } catch { return src }
+  }
   // Script tags work from a web server and from a double-clicked file alike. A file that does not come, or comes only in part,
   // is asked for twice more. `came` tells whether it has done its work, `lost` is called when there is no more hope.
-  const fetchScript = (src, came, lost = () => {}, again = 2) => {
-    const s = document.createElement('script')
-    s.src = src
+  async function fetchScript({ src, size, came, lost = () => {}, over = () => {} }, again = 2) {
+    const s = document.createElement('script'), from = await bring(src, size)
+    s.src = from
     s.onload = s.onerror = () => {
       s.remove()
-      if (came()) return
-      if (again) setTimeout(fetchScript, 1200, src, came, lost, again - 1)
-      else { console.warn(`${src} is missing or damaged`); lost() }
+      if (from !== src) URL.revokeObjectURL(from)
+      if (came()) { over(); return }
+      if (again) setTimeout(fetchScript, 1200, { src, size, came, lost, over }, again - 1)
+      else { console.warn(`${src} is missing or damaged`); lost(); over() }
     }
     document.head.append(s)
+  }
+  /** Files wait here, and come three at a time, so that on a slow line the first rooms are soon complete. */
+  const queue = []
+  let coming = 0
+  function load(file) { queue.push(file); next() }
+  function next() {
+    while (coming < 3 && queue.length) { coming++; fetchScript({ ...queue.shift(), over() { coming--; next() } }) }
+  }
+  /** What can be seen at first comes first, and from the back of the sheet to the front. */
+  function inTurn() {
+    const half = W / 2 / view.zoom, away = r => Math.abs(r.x + r.w / 2 - view.x) < half ? 0 : 1000
+    return [...rooms].sort((a, b) => away(a) + a.turn - away(b) - b.turn)
+  }
+
+  // ---------------------------------------------------------------- the rose window while all this goes on
+
+  const rose = document.getElementById('loading')
+  let shown = 0
+  function bloom() {
+    if (!rose.isConnected) return
+    const part = (list, done, name) => list.reduce((sum, r) => sum + (r.lost || r[done] ? 1 : come[`page/${r.name}${name}.js`] ?? 0), 0) / (list.length || 1)
+    const all = 0.08 * (inked ? 1 : come['page/ink.js'] ?? 0) + 0.62 * part(rooms, 'ready', '') + 0.3 * part(rooms, 'staged', '-cast')
+    shown = all > 0.9999 && shown > 0.985 ? 1 : shown + (all - shown) * (calm ? 1 : 0.09)
+    rose.style.setProperty('--p', shown.toFixed(4))
+    rose.setAttribute('aria-valuenow', Math.round(shown * 100))
+    // Once there is something to look at it steps aside.
+    if (rooms.some(r => r.time > 0)) rose.classList.add('aside')
+    if (shown === 1) { rose.classList.add('gone'); setTimeout(() => rose.remove(), 600) } else requestAnimationFrame(bloom)
   }
 
   const api = {
@@ -154,7 +203,8 @@ const city = (() => {
       }
       resize()
       frameUp()
-      fetchScript('page/ink.js', () => inked, sorry)
+      load({ src: 'page/ink.js', size: INK, came: () => inked, lost: sorry })
+      bloom()
     },
     /** Called by page/ink.js with the compiled Blood code. */
     async ink(text) {
@@ -172,7 +222,7 @@ const city = (() => {
         worker.postMessage({ do: 'start', module })
         pens.push(p)
       }
-      for (const r of [...rooms].sort((a, b) => a.turn - b.turn)) fetchScript(`page/${r.name}.js`, () => r.sent, () => lose(r))
+      for (const r of inTurn()) load({ src: `page/${r.name}.js`, size: ROOM, came: () => r.sent, lost: () => lose(r) })
     },
     /** Called by each room's own file with its lines and washes. */
     room(name, size, small, jpeg) {
@@ -192,7 +242,10 @@ const city = (() => {
 
   let first = 0, number = 0, inked = false
   /** The people come once every room is there. */
-  function crowd() { if (rooms.every(q => q.ready || q.lost)) for (const q of rooms) if (q.ready) fetchScript(`page/${q.name}-cast.js`, () => q.peopled) }
+  function crowd() {
+    if (!rooms.every(q => q.ready || q.lost)) return
+    for (const q of inTurn()) if (q.ready) load({ src: `page/${q.name}-cast.js`, size: CAST, came: () => q.peopled, lost() { q.staged = true } })
+  }
   /** A room whose file is missing or damaged is left out, and the others go on without it. */
   function lose(r) {
     r.lost = true
@@ -203,6 +256,7 @@ const city = (() => {
   /** Only for when there is nothing at all to show. */
   function sorry() {
     if (document.getElementById('sorry')) return
+    rose.remove()
     const p = document.createElement('p')
     p.id = 'sorry'
     p.textContent = 'The drawing could not be loaded. Please reload the page.'
@@ -224,10 +278,11 @@ const city = (() => {
       crowd()
       return
     }
-    if (m.cast !== undefined) { troupe.open(rooms[m.cast], m.data); return }
+    if (m.cast !== undefined) { troupe.open(rooms[m.cast], m.data); rooms[m.cast].staged = true; return }
     if (m.failed) {
       console.warn(m.why)
       if (m.failed === 'open') lose(rooms[m.n])
+      if (m.failed === 'cast') rooms[m.n].staged = true
       if (m.failed === 'tile' || m.failed === 'cels') p.busy--
       return
     }
@@ -540,7 +595,7 @@ const city = (() => {
   requestAnimationFrame(frame)
   /** For tests and films: jump somewhere, stop the clock, finish the drawing or stop it halfway, and ask whether all is done. */
   api.look = (x, y, zoom) => { view.x = x; view.y = y; view.zoom = clampZoom(zoom); goal = speed = null; touched = true; moved = 0; dirty = true }
-  api.hold = tick => { troupe.hold(tick); stopped = tick !== null; if (stopped) beat = (tick >> 1) % 3; dirty = true }
+  api.hold = tick => { rose.remove(); troupe.hold(tick); stopped = tick !== null; if (stopped) beat = (tick >> 1) % 3; dirty = true }
   api.finish = (at = 1, people = true) => {
     for (const r of rooms) if (r.ready) {
       r.time = Array.isArray(at) ? at[r.n] : at

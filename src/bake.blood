@@ -6,6 +6,7 @@
 ///     bake sheet OUT.png [dots per meter] [zoom] [beat] all rooms on one sheet
 ///     bake page FOLDER [ROOM ...]                      the rooms for the page, all of them or the ones named
 ///     bake cast FOLDER ROOM ...                        the people and moving parts of those rooms
+///     bake loading FOLDER DOTS ZOOM                    what the page shows while it loads
 ///     bake ink FOLDER INK.wasm                         the inking code for the page
 ///     bake strip OUT.png DOTS ZOOM ROOM NUMBER [FROM] [COUNT]   what one of the people or moving parts does, drawing by drawing
 namespace city.bake
@@ -75,6 +76,15 @@ pub fn main() fails { std.sys.IoError, image.Error } {
             let (px, w, h) = city.film_strip(args[4], room, crew_, number(args[5], 0.0).to_u64(), zoom, if args.len() > 6 { number(args[6], 0.0).to_u64() } else { 0 }, if args.len() > 7 { number(args[7], 1.0).to_u64() } else { 1000 })
             std.sys.Fs.write(out, image.png_encode(image.Image { w: w.to_u32(), h: h.to_u32(), pixels: px })?)?
             say("$w x $h")?
+        } else if what == "loading" {
+            // The rose window the page shows while it loads, once as a sketch and once finished.
+            let .Some(room) = city.make("icon") else { return }
+            let d = city.draw(room, ppm)
+            let (thin, w) = city.sketch_sheet(d, zoom, 0)
+            let (full, _) = city.lone_sheet(d, zoom, 0)
+            std.sys.Fs.write("$out/rose-sketch.jpg", image.jpeg_encode(city.picture(thin, w), 76)?)?
+            std.sys.Fs.write("$out/rose.jpg", image.jpeg_encode(city.picture(full, w), 80)?)?
+            say("$w x $w")?
         } else if what == "ink" {
             // The compiled Blood code for the page, wrapped the same way.
             let code = std.sys.Fs.read(args[2])?

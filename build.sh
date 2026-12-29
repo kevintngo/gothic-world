@@ -52,6 +52,7 @@ if [ "$what" = all ] || [ "$what" = page ]; then
     "$blood" build city.web --target wasm32-unknown-unknown --emit cdylib -o .tools/ink.wasm
     "$bake" ink page .tools/ink.wasm
     "$bake" icon page/icon.png 64 0.5
+    "$bake" loading page 90 0.8
     in_pairs pack ${*:-$rooms}
 fi
 
